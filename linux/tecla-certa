@@ -7,6 +7,7 @@
   tecla-certa estado
   tecla-certa chave gravar     lê a chave da IA na entrada, nunca na linha de comando
   tecla-certa chave apagar | testar | estado
+  tecla-certa conta entrar | testar | sair    a conta Claude no lugar da chave, só no pacote pessoal
   tecla-certa resumo           o que a janela de configurações precisa saber, em JSON
 """
 import getpass
@@ -176,11 +177,45 @@ def le_chave():
 
 
 def testa_chave():
-    chave = le_chave()
-    if not chave:
-        sys.exit("Nenhuma chave gravada.")
+    testa(ajustes.AQUI / "tecla-certa-ia", le_chave() or sys.exit("Nenhuma chave gravada."))
+    print("A chave funciona.")
+
+
+def entra_na_conta():
+    """O token vem do auxiliar por um cano e vai direto para o cofre: não aparece na tela nem em arquivo."""
+    with subprocess.Popen([ajustes.CONTA_CLAUDE, "entrar"], stdout=subprocess.PIPE, text=True) as auxiliar:
+        for linha in auxiliar.stdout:
+            r = json.loads(linha)
+            if "erro" in r:
+                sys.exit(r["erro"])
+            if "token" not in r:
+                print(linha, end="", flush=True)  # o endereço e os avisos, para a janela
+                continue
+            with cofre.abre(cofre.CONTA) as c:
+                c.grava(r["token"])
+            ajustes.grava(ia_conta=True)
+            print("Conta Claude conectada.")
+            return
+    sys.exit("O login não terminou. Tente de novo.")
+
+
+def testa_conta():
+    with cofre.abre(cofre.CONTA) as c:
+        token = c.le()
+    testa(ajustes.CONTA_CLAUDE, token or sys.exit("Falta entrar na conta Claude."))
+    print("A conta funciona.")
+
+
+def sai_da_conta():
+    with cofre.abre(cofre.CONTA) as c:
+        c.apaga()
+    ajustes.grava(ia_conta=False)
+    print("Conta Claude tirada deste computador.")
+
+
+def testa(auxiliar, chave):
     pedido = json.dumps({"id": 1, "frase": "eu quero sabe mais não deu"})
-    saida = subprocess.run([ajustes.AQUI / "tecla-certa-ia"], input=f"{chave}\n{pedido}\n", capture_output=True,
+    saida = subprocess.run([auxiliar], input=f"{chave}\n{pedido}\n", capture_output=True,
                            text=True, check=False).stdout
     if not saida:
         sys.exit("O auxiliar da IA não respondeu. Instale o Tecla Certa de novo.")
@@ -188,7 +223,6 @@ def testa_chave():
     if "erro" in resposta:
         sys.exit(resposta["motivo"])
     ajustes.grava()  # se a IA tinha parado, volta
-    print("A chave funciona.")
 
 
 def resumo():
@@ -202,7 +236,11 @@ def resumo():
         if p.should_show():
             nomes = [p.get_id().removesuffix(".desktop"), p.get_startup_wm_class()]
             programas.append({"nome": p.get_name(), "ids": list(dict.fromkeys(n.lower() for n in nomes if n))})
-    print(json.dumps({"ativo": GUARDADO.exists(), "falha": falha, "letra": letra(), "programas": programas}))
+    tem_claude = None  # este pacote só usa chave
+    if ajustes.CONTA_CLAUDE.exists():
+        tem_claude = subprocess.run([ajustes.CONTA_CLAUDE, "estado"], check=False).returncode == 0
+    print(json.dumps({"ativo": GUARDADO.exists(), "falha": falha, "letra": letra(), "programas": programas,
+                      "tem_claude": tem_claude}))
 
 
 def letra():
@@ -222,6 +260,7 @@ ACOES = {
     ("estado",): lambda: print("ligado" if GUARDADO.exists() else "desligado"),
     ("chave", "gravar"): grava_chave, ("chave", "apagar"): apaga_chave, ("chave", "testar"): testa_chave,
     ("chave", "estado"): lambda: print("gravada" if le_chave() else "sem chave"), ("resumo",): resumo,
+    ("conta", "entrar"): entra_na_conta, ("conta", "testar"): testa_conta, ("conta", "sair"): sai_da_conta,
 }
 
 if __name__ == "__main__":

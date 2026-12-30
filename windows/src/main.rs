@@ -6,6 +6,7 @@
 //!   tecla-certa desligar         fecha e não abre mais
 //!   tecla-certa chave gravar     lê a chave da IA na entrada, nunca na linha de comando
 //!   tecla-certa chave apagar | testar
+//!   tecla-certa conta entrar | testar | sair    a conta Claude no lugar da chave, só no pacote pessoal
 //!   tecla-certa resumo           o que a janela de configurações precisa saber, em JSON
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -15,6 +16,8 @@ mod balao;
 mod bandeja;
 #[cfg(windows)]
 mod calculo;
+#[cfg(windows)]
+mod conta;
 #[cfg(windows)]
 mod corretor;
 #[cfg(windows)]
@@ -43,6 +46,9 @@ fn main() -> std::process::ExitCode {
         ["chave", "gravar"] => sistema::grava_chave(),
         ["chave", "apagar"] => sistema::apaga_chave(),
         ["chave", "testar"] => sistema::testa_chave(),
+        ["conta", "entrar"] => sistema::entra_na_conta(),
+        ["conta", "testar"] => sistema::testa_conta(),
+        ["conta", "sair"] => sistema::sai_da_conta(),
         ["resumo"] => Ok(sistema::resumo()),
         _ => Err("Comando que o tecla-certa não conhece.".into()),
     };

@@ -7,6 +7,8 @@
     <string name="tc_desfazer">Desfazer</string>
     <string name="tc_ver">Ver</string>
     <string name="tc_ensinou">“%s” não será mais trocada</string>
+    <string name="tc_corretor_ligado">Corretor ligado</string>
+    <string name="tc_corretor_desligado">Corretor desligado</string>
     <string name="tc_ia_trocou">IA: %s</string>
     <string name="tc_ia_lendo">IA: lendo a frase…</string>
     <string name="tc_ia_nada">IA: nada para corrigir</string>
@@ -39,12 +41,12 @@
     <string name="tc_ia_ligada">Ligada</string>
     <string name="tc_ia_desligada">Desligada</string>
     <string name="tc_ia_ligar">Corrigir também com a IA</string>
-    <string name="tc_ia_ligar_ajuda">Lê a frase inteira e acerta o que o dicionário não vê. Precisa de internet e de uma chave sua.</string>
+    <string name="tc_ia_ligar_ajuda">Lê a frase inteira. Precisa de internet e da sua chave</string>
     <string name="tc_ia_android_antigo">Precisa do Android 6 ou mais novo, para guardar a sua chave com segurança.</string>
-    <string name="tc_ia_modo">Quando ela corrige</string>
-    <string name="tc_ia_modo_sozinha">Sozinha, o que é erro</string>
+    <string name="tc_ia_modo">Quando corrige</string>
+    <string name="tc_ia_modo_sozinha">Sozinha</string>
     <string name="tc_ia_modo_sugere">Só sugere</string>
-    <string name="tc_ia_modo_botao">Só quando eu tocar no botão</string>
+    <string name="tc_ia_modo_botao">Só no botão</string>
 
     <string name="tc_aviso">Antes de ligar a IA</string>
     <string name="tc_aviso_o_que">O que sai do celular</string>
@@ -52,7 +54,7 @@
     <string name="tc_aviso_para_onde">Para onde vai</string>
     <string name="tc_aviso_para_onde_texto">Direto deste celular para a Anthropic, a empresa da IA, com a sua chave. Quem faz o Tecla Certa não recebe nada.</string>
     <string name="tc_aviso_quando">Quando</string>
-    <string name="tc_aviso_quando_texto">Quando você para de digitar por um instante, ou a cada 6 palavras. Se você escolher “Só quando eu tocar no botão”, só quando você tocar.</string>
+    <string name="tc_aviso_quando_texto">Quando você para de digitar por um instante, ou a cada 6 palavras. Se você escolher “Só no botão”, só quando você tocar.</string>
     <string name="tc_aviso_escondido">O que fica escondido</string>
     <string name="tc_aviso_escondido_texto">E-mail, link e número com 4 algarismos ou mais saem trocados por x e 0. Nome, endereço e assunto da conversa não dá para esconder.</string>
     <string name="tc_aviso_guarda">O que a Anthropic guarda</string>
@@ -63,8 +65,8 @@
     <string name="tc_aviso_recusa">Deixar desligada</string>
 
     <string name="tc_chave">Chave da Anthropic</string>
-    <string name="tc_chave_falta">Falta gravar. Toque para colar a sua.</string>
-    <string name="tc_chave_gravada">Gravada. Toque para testar, trocar ou apagar.</string>
+    <string name="tc_chave_falta">Toque para colar</string>
+    <string name="tc_chave_gravada">Gravada</string>
     <string name="tc_chave_gravada_onde">Há uma chave gravada neste celular, cifrada. Ela não entra na cópia de segurança.</string>
     <string name="tc_chave_cole">Cole a chave aqui</string>
     <string name="tc_chave_cole_outra">Cole outra para trocar</string>
@@ -82,7 +84,7 @@
     <string name="tc_como_criar_1">1. Entre em platform.claude.com e ponha crédito na conta. Quem escreve mil palavras por dia gasta perto de US$ 0,35 por mês.</string>
     <string name="tc_como_criar_2">2. Crie uma chave e escolha um workspace em “Scope”. A chave da organização inteira não funciona aqui.</string>
     <string name="tc_como_criar_3">3. Copie a chave e cole em “Chave da Anthropic”, aqui em cima. Se ela vencer, a IA para, o corretor continua, e é só repetir estes passos.</string>
-    <string name="tc_passo_a_passo">Abrir o passo a passo da Anthropic</string>
+    <string name="tc_passo_a_passo">Abrir o site</string>
 
     <!-- Sobre -->
     <string name="tc_slogan">Teclado com corretor de português do Brasil, grátis e de código aberto</string>
@@ -95,17 +97,17 @@
 
     <!-- Configurações: corretor -->
     <string name="tc_palavras">Palavras ensinadas</string>
-    <string name="tc_palavras_nenhuma">Nenhuma palavra ensinada ainda.</string>
+    <string name="tc_palavras_nenhuma">Nenhuma ainda</string>
     <plurals name="tc_palavras_quantas">
-        <item quantity="one">%d palavra que o corretor não troca</item>
-        <item quantity="other">%d palavras que o corretor não troca</item>
+        <item quantity="one">%d palavra</item>
+        <item quantity="other">%d palavras</item>
     </plurals>
     <string name="tc_palavras_ajuda">Quando o corretor trocar uma palavra que estava certa, toque em apagar logo depois: ele desfaz e aprende.</string>
-    <string name="tc_parados">Apps onde o corretor fica parado</string>
-    <string name="tc_parados_nenhum">Nenhum. O corretor trabalha em todos.</string>
+    <string name="tc_parados">Apps sem corretor</string>
+    <string name="tc_parados_nenhum">Nenhum</string>
     <plurals name="tc_parados_quantos">
-        <item quantity="one">Parado em %d app</item>
-        <item quantity="other">Parado em %d apps</item>
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
     </plurals>
     <string name="tc_parados_ajuda">Nos apps marcados, o corretor não troca nada e a IA não lê o que você digita.</string>
 </resources>

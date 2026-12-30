@@ -67,6 +67,7 @@ import helium314.keyboard.latin.common.ViewOutlineProviderUtilsKt;
 import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.inputlogic.InputLogic;
 import helium314.keyboard.latin.personalization.PersonalizationHelper;
+import helium314.keyboard.latin.settings.Defaults;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsSubtype;
 import helium314.keyboard.latin.settings.SettingsValues;
@@ -1119,6 +1120,12 @@ public class LatinIME extends InputMethodService implements
 
     public void avisaQueEnsinou(final String palavra) {
         mIa.avisa(getString(R.string.tc_ensinou, palavra), null, null);
+    }
+
+    /** O botão da barra ligou ou desligou o corretor. */
+    public void avisaDoCorretor() {
+        final boolean ligado = KtxKt.prefs(this).getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION);
+        mIa.avisa(getString(ligado ? R.string.tc_corretor_ligado : R.string.tc_corretor_desligado), null, null);
     }
 
     public void abreConfiguracoesDaIa() {

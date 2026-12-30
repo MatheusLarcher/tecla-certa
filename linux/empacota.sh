@@ -1,5 +1,7 @@
 #!/bin/bash
 # Monta o pacote do Linux em target/tecla-certa_<versão>_amd64.deb
+# Com --pessoal, sai também target/tecla-certa_<versão>_amd64_pessoal.deb, que entra com a conta Claude. Esse nunca se
+# publica: a Anthropic não permite oferecer o login do Claude num aplicativo distribuído.
 set -eu
 umask 022
 cd "$(dirname "$0")/.."
@@ -28,6 +30,9 @@ cargo_antigo build --release --quiet --target-dir target/pacote -p tecla-certa-m
 # Estes dois rodam pouco e não têm pressa: compilados para ocupar menos espaço.
 cargo_antigo build --release --quiet --target-dir target/pacote --config 'profile.release.opt-level="s"' \
     -p tecla-certa-ia -p tecla-certa-configuracoes
+if [ "${1:-}" = --pessoal ]; then
+    cargo_antigo build --release --quiet --target-dir target/pacote --manifest-path pessoal/conta-claude/Cargo.toml
+fi
 prontos=target/pacote/release
 if grep -q TECLA_CERTA_ENDERECO $prontos/tecla-certa-ia; then
     echo "O auxiliar da IA foi compilado para teste e aceitaria outro endereço no lugar do da Anthropic." >&2
@@ -63,3 +68,9 @@ Description: Corretor de português do Brasil para qualquer programa
  Funciona sem internet. Instalar não liga nada: para ligar, abra o Tecla Certa no menu de programas.
 FIM_DO_CONTROLE
 dpkg-deb --root-owner-group --build "$raiz" "target/tecla-certa_${versao}_amd64.deb"
+if [ "${1:-}" = --pessoal ]; then
+    rm -rf "$raiz-pessoal"
+    cp -a "$raiz" "$raiz-pessoal"
+    install -Dm755 -t "$raiz-pessoal/usr/lib/tecla-certa" $prontos/tecla-certa-claude
+    dpkg-deb --root-owner-group --build "$raiz-pessoal" "target/tecla-certa_${versao}_amd64_pessoal.deb"
+fi

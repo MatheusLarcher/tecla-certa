@@ -1,7 +1,11 @@
 [popup_keys]
+punctuation !autoColumnOrder!8 . \, ! # ) ( / ; ' @ : - " + \% &
 a á ã à â ª
 e é ê
 i í
 o ó õ ô º
 u ú ü
 c ç
+
+[labels]
+period: ?

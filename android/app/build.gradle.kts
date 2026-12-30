@@ -16,8 +16,8 @@ android {
         minSdk = 21
         targetSdk = 37
         // continua a numeração do HeliBoard: até 4005 a atualização roda as migrações antigas dele
-        versionCode = 4202
-        versionName = "0.1.0"
+        versionCode = 4204
+        versionName = "0.1.2"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -181,6 +181,8 @@ abstract class CompilaMotor @Inject constructor(private val processos: ExecOpera
             alvos.values.forEach { (rust, prefixo) ->
                 environment("CARGO_TARGET_${rust.uppercase().replace('-', '_')}_LINKER", clang.resolve("${prefixo}21-clang"))
             }
+            // sem isto, a biblioteca pronta carrega o caminho da pasta de quem compilou
+            environment("RUSTFLAGS", "--remap-path-prefix=${System.getProperty("user.home")}=/x ${System.getenv("RUSTFLAGS").orEmpty()}".trim())
             commandLine(listOf("cargo", "build", "--release", "--locked", "-p", "tecla-certa-motor", "--lib")
                 + alvos.values.flatMap { (rust, _) -> listOf("--target", rust) })
         }

@@ -4,9 +4,12 @@ package helium314.keyboard.settings
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import com.larchertech.teclacerta.LocalIconeDaOpcao
 import com.larchertech.teclacerta.createCorretorSettings
 import com.larchertech.teclacerta.createIaSettings
+import com.larchertech.teclacerta.iconesDasOpcoes
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.settings.screens.createAboutSettings
 import helium314.keyboard.settings.screens.createAdvancedSettings
@@ -59,7 +62,7 @@ class Setting(
 
     @Composable
     fun Preference() {
-        content(this)
+        CompositionLocalProvider(LocalIconeDaOpcao provides iconesDasOpcoes[key]) { content(this) }
     }
 }
 

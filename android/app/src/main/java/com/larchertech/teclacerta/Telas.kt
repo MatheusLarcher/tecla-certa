@@ -41,7 +41,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +67,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 const val PALAVRAS_ENSINADAS = "tecla_certa_palavras"
-private const val CHAVE_DA_IA = "tecla_certa_ia_chave"
-private const val COMO_CRIAR = "tecla_certa_ia_como_criar"
+const val CHAVE_DA_IA = "tecla_certa_ia_chave"
+const val COMO_CRIAR = "tecla_certa_ia_como_criar"
 const val CREDITOS = "tecla_certa_creditos"
 const val POLITICA = "tecla_certa_politica"
 private const val PASSO_A_PASSO = "https://platform.claude.com/docs/en/get-api-key"
@@ -109,11 +108,21 @@ fun createIaSettings(context: Context) = listOf(
     },
     Setting(context, COMO_CRIAR, R.string.tc_como_criar) { setting ->
         val navegador = LocalUriHandler.current
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
-            Text(setting.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.bodyLarge)
-            listOf(R.string.tc_como_criar_1, R.string.tc_como_criar_2, R.string.tc_como_criar_3).forEach { Ajuda(it) }
-            TextButton({ runCatching { navegador.openUri(PASSO_A_PASSO) } }) { Text(stringResource(R.string.tc_passo_a_passo)) }
-        }
+        var aberto by rememberSaveable { mutableStateOf(false) }
+        Preference(name = setting.title, onClick = { aberto = true })
+        if (aberto) ThreeButtonAlertDialog(
+            onDismissRequest = { aberto = false },
+            onConfirmed = { runCatching { navegador.openUri(PASSO_A_PASSO) } },
+            confirmButtonText = stringResource(R.string.tc_passo_a_passo),
+            cancelButtonText = stringResource(R.string.dialog_close),
+            scrollContent = true,
+            title = { Text(setting.title) },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.tc_como_criar_1, R.string.tc_como_criar_2, R.string.tc_como_criar_3).forEach { Ajuda(it) }
+                }
+            }
+        )
     },
 )
 

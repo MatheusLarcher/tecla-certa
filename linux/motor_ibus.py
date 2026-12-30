@@ -22,7 +22,8 @@ import ajustes  # noqa: E402
 from ia import Ia  # noqa: E402
 
 PARADO = 0.4  # s sem tecla para mostrar o balão de uma palavra que ainda pode crescer
-CONFERE = 40  # ms até olhar se a troca caiu no lugar
+CONFERE = 40  # ms entre uma olhada e outra para ver se a troca caiu no lugar
+DESISTE = 3  # s sem o programa mostrar a troca: fica como está
 MAIOR_FRASE = 600  # letras; muito acima disso o programa já não informa o começo
 PAUSA = 600  # ms sem tecla para a IA ler a frase
 PALAVRAS = 6  # ou a cada tantas palavras, para quem não faz pausa
@@ -241,6 +242,7 @@ class TeclaCerta(IBus.Engine):
     def __init__(self):
         super().__init__()
         self.campo_comum, self.mexendo, self.tecla = True, 0, 0.0
+        self.contou = 0  # quantas vezes o programa já mostrou o texto
         self.pausa = self.aviso = self.relogio = 0
         self.tabela, self.opcoes = None, []
         self.esquece()
@@ -272,6 +274,7 @@ class TeclaCerta(IBus.Engine):
 
     def do_set_surrounding_text(self, texto, cursor, ancora):
         IBus.Engine.do_set_surrounding_text(self, texto, cursor, ancora)
+        self.contou += 1
         if self.mexendo or not self.frase:
             return  # troca em andamento: o texto passa por estados intermediários
         antes = self.confirmado()
@@ -297,6 +300,7 @@ class TeclaCerta(IBus.Engine):
         self.frase = self.contexto = ""
         self.marcadas = []  # palavras a trocar: (posição na frase, digitada, certa)
         self.desfazer = None  # (como a frase volta, palavra que a pessoa queria)
+        self.a_caminho = False  # entrou texto nosso, e o programa ainda não mostrou a frase toda
         self.recusada = False  # Esc no balão: esta palavra fica como está
         self.enviada = ""  # a última frase que a IA recebeu
         self.pedir = None  # "sozinha" ou "atalho": mandar para a IA assim que o programa mostrar a frase
@@ -317,26 +321,37 @@ class TeclaCerta(IBus.Engine):
         original = self.get_surrounding_text()[0].get_text()
         igual = min(len(os.path.commonprefix([self.frase, nova])), len(self.frase) - 1)
         self.mexendo += 1
+        self.a_caminho = True
         self.delete_surrounding_text(igual - len(self.frase), len(self.frase) - igual)
         self.commit_text(IBus.Text.new_from_string(nova[igual:]))
         antiga, self.frase = self.frase, nova
-        GLib.timeout_add(CONFERE, self.caiu_no_lugar, original, nova, depois)
+        GLib.timeout_add(CONFERE, self.caiu_no_lugar, original, nova, igual, depois, self.contou, time.monotonic())
 
-    def caiu_no_lugar(self, original, nova, depois):
-        """Se a troca caiu longe da frase, porque um clique mudou o cursor sem aviso, devolve o texto de antes."""
-        self.mexendo -= 1
+    def caiu_no_lugar(self, original, nova, igual, depois, contou, hora):
+        """Se a troca caiu longe da frase, porque um clique mudou o cursor sem aviso, devolve o texto de antes.
+
+        Só decide quando o programa mostra o que entrou: ocupado, ele demora, e devolver antes disso embaralha o texto.
+        """
         texto, cursor, _ = self.get_surrounding_text()
         antes, resto = texto.get_text()[:cursor], texto.get_text()[cursor:]
-        if not self.frase.startswith(nova) or not original.endswith(resto) or any(
-                antes.endswith(self.frase[:n]) for n in range(len(nova), len(self.frase) + 1)):
+        ate_aqui = [self.frase[:n] for n in range(len(nova), len(self.frase) + 1)]  # a pessoa segue digitando
+        seguiu = self.frase.startswith(nova)
+        mostrou = self.contou > contou
+        certo = not seguiu or mostrou and any(map(antes.endswith, ate_aqui))
+        errado = not certo and mostrou and any(antes.endswith(f[igual:]) for f in ate_aqui)
+        if not certo and not errado and time.monotonic() - hora < DESISTE:
+            return True
+        self.mexendo -= 1
+        if certo or errado and not original.endswith(resto):
             if depois:
                 depois()
             self.confirma()
             return False
-        original = original[:len(original) - len(resto)]
-        igual = len(os.path.commonprefix([original, antes]))
-        self.delete_surrounding_text(igual - cursor, cursor - igual)
-        self.commit_text(IBus.Text.new_from_string(original[igual:] + self.frase[len(nova):]))
+        if errado:
+            original = original[:len(original) - len(resto)]
+            comum = len(os.path.commonprefix([original, antes]))
+            self.delete_surrounding_text(comum - cursor, cursor - comum)
+            self.commit_text(IBus.Text.new_from_string(original[comum:] + self.frase[len(nova):]))
         self.esquece()
         return False
 
@@ -691,7 +706,12 @@ class TeclaCerta(IBus.Engine):
                 if len(self.frase) > MAIOR_FRASE and not self.marcadas:
                     self.frase = self.frase[-MAIOR_FRASE // 2:].partition(" ")[2]
                     self.enviada = ""
+            if self.a_caminho and not self.mexendo and self.confirmado() is not None:
+                self.a_caminho = False
             self.frase += texto
+            if self.a_caminho and not consumida:  # como tecla, a letra poderia passar na frente do que está a caminho
+                self.commit_text(IBus.Text.new_from_string(texto))
+                consumida = True
         if texto == " ":
             self.recusada = False
             self.fecha()

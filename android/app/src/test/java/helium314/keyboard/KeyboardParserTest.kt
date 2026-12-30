@@ -8,6 +8,7 @@ import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Key.KeyParams
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardElement
+import helium314.keyboard.keyboard.KeyboardMode
 import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.internal.KeySpecParser.KeySpecParserError
@@ -453,6 +454,19 @@ f""", // no newline at the end
         assertEquals(kb.sortedKeys.size, keys.sumOf { it.size })
     }
 
+    @Test fun `tecla ao lado do espaco em portugues e interrogacao e segurar da ponto`() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale("pt", "BR"), "qwerty", true)
+        fun tecla(element: KeyboardElement, mode: KeyboardMode = KeyboardMode.TEXT) =
+            buildKeyboard(EditorInfo(), subtype, element, mode).second.last().let { it[it.size - 2] }
+        val letras = tecla(KeyboardElement.ALPHABET)
+        assertEquals("?", letras.mLabel)
+        assertEquals('?'.code, letras.mCode)
+        assertEquals(".", letras.mPopupKeys?.first()?.mLabel)
+        assertEquals(".", tecla(KeyboardElement.SYMBOLS).mLabel)
+        assertEquals(".", tecla(KeyboardElement.ALPHABET, KeyboardMode.URL).mLabel)
+        assertEquals(".", tecla(KeyboardElement.ALPHABET, KeyboardMode.EMAIL).mLabel)
+    }
+
     @Test fun `dvorak has 4 rows`() {
         val editorInfo = EditorInfo()
         val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "dvorak", true)
@@ -579,7 +593,7 @@ f""", // no newline at the end
         }
     }
 
-    private fun buildKeyboard(editorInfo: EditorInfo, subtype: InputMethodSubtype, element: KeyboardElement): Pair<Keyboard, List<List<KeyParams>>> {
+    private fun buildKeyboard(editorInfo: EditorInfo, subtype: InputMethodSubtype, element: KeyboardElement, mode: KeyboardMode = KeyboardMode.TEXT): Pair<Keyboard, List<List<KeyParams>>> {
         val layoutParams = KeyboardLayoutSet.Params()
         val editorInfoField = KeyboardLayoutSet.Params::class.java.getDeclaredField("editorInfo").apply { isAccessible = true }
         editorInfoField.set(layoutParams, editorInfo)
@@ -592,7 +606,7 @@ f""", // no newline at the end
 
         val keysInRowsField = KeyboardBuilder::class.java.getDeclaredField("keysInRows").apply { isAccessible = true }
 
-        val id = KeyboardId(element, layoutParams)
+        val id = KeyboardId(element, layoutParams).copy(mode = mode).also { it.editorInfo = editorInfo }
         val builder = KeyboardBuilder(latinIME, KeyboardParams(UniqueKeysCache.NO_CACHE))
         builder.load(id)
         @Suppress("UNCHECKED_CAST")

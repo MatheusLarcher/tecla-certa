@@ -8,6 +8,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.forEach
 import com.larchertech.teclacerta.Chamada
@@ -16,10 +17,12 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -31,8 +34,8 @@ fun createToolbarKey(context: Context, key: ToolbarKey): ImageButton {
     button.scaleType = ImageView.ScaleType.CENTER
     button.tag = key
     button.contentDescription = key.name.lowercase().getStringResourceOrName("", context)
-    setToolbarButtonActivatedState(button)
     button.setImageDrawable(KeyboardIconsSet.instance.getNewDrawable(key.name, context))
+    setToolbarButtonActivatedState(button)
     return button
 }
 
@@ -43,7 +46,7 @@ fun setToolbarButtonsActivatedStateOnPrefChange(buttonsGroup: ViewGroup, key: St
         && key?.startsWith(Settings.PREF_ONE_HANDED_MODE_PREFIX) == false)
         return
 
-    GlobalScope.launch {
+    GlobalScope.launch(Dispatchers.Main) { // o corretor troca a imagem do botão
         delay(10) // need to wait until SettingsValues are reloaded
         buttonsGroup.forEach { if (it is ImageButton) setToolbarButtonActivatedState(it) }
     }
@@ -57,6 +60,13 @@ private fun setToolbarButtonActivatedState(button: ImageButton) {
         AUTOCORRECT -> Settings.getValues().mAutoCorrectionEnabledPerUserSettings
         IA -> Chamada.falha == null
         else -> true
+    }
+    if (button.tag == AUTOCORRECT) { // só a cor não mostra que está desligado
+        val imagem = if (button.isActivated) KeyboardIconsSet.instance.getNewDrawable(AUTOCORRECT.name, button.context)
+            else ContextCompat.getDrawable(button.context, R.drawable.op_corretor_desligado)?.mutate()
+        imagem?.let { Settings.getValues().mColors.setColor(it, ColorType.TOOL_BAR_KEY) } // antes de entrar no botão, para valer o estado dele
+        button.setImageDrawable(imagem)
+        button.contentDescription = button.context.getString(if (button.isActivated) R.string.tc_corretor_ligado else R.string.tc_corretor_desligado)
     }
 }
 
@@ -135,9 +145,10 @@ val defaultToolbarPref by lazy {
             others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
 }
 
+// o corretor fica à vista para ligar e desligar com um toque
 // a IA fica à vista enquanto está ligada: é o botão que desfaz o que ela trocou
 val defaultPinnedToolbarPref = entries.filterNot { it == CLOSE_HISTORY }.joinToString(Separators.ENTRY) {
-    it.name + Separators.KV + (it == IA)
+    it.name + Separators.KV + (it == IA || it == AUTOCORRECT)
 }
 
 val defaultClipboardToolbarPref by lazy {

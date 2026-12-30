@@ -2,6 +2,7 @@ package helium314.keyboard.keyboard.internal.keyboard_parser.floris
 
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.keyboard.KeyboardElement
+import helium314.keyboard.keyboard.KeyboardMode
 import helium314.keyboard.keyboard.internal.KeyboardCodesSet
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.KeyboardParams
@@ -154,6 +155,8 @@ object KeyLabel {
     //  but it has been like this "forever" and actually seems to make sense
     private fun getPeriodLabel(params: KeyboardParams): String {
         if (params.mId.element.isNumberLayout) return "."
+        // em português a tecla é "?", mas endereço e e-mail precisam do ponto à mão
+        if (params.mId.locale.language == "pt" && (params.mId.mode == KeyboardMode.URL || params.mId.mode == KeyboardMode.EMAIL)) return "."
         if (params.mId.element.isAlphabet || params.mId.locale.language == "ar" || params.mId.locale.language == "fa")
             return params.mLocaleKeyboardInfos.labelPeriod
         return "."

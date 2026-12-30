@@ -190,6 +190,9 @@ export component Janela inherits Window {
     in property <string> como-ativa;
     in property <string> falha;
     in property <bool> chave-gravada;
+    in property <bool> conta-existe; // sem ela, a janela só fala em chave
+    in property <bool> conta-ligada;
+    in property <bool> falta-claude;
     in property <[string]> atalhos;
     in property <[string]> atalhos-da-ia;
     in property <[string]> parados;
@@ -202,9 +205,13 @@ export component Janela inherits Window {
     in-out property <int> ia-modo;
     in-out property <int> ia-atalho;
     in-out property <string> chave;
+    in-out property <string> codigo;
     in-out property <int> programa;
     // Andamento.
     in property <bool> trabalhando;
+    in property <bool> entrando; // a pessoa está no navegador
+    in property <string> endereco;
+    property <bool> recado-da-conta: root.conta-existe; // ao lado de quem ele aparece
     in-out property <string> recado;
     in property <bool> recado-ruim;
     in-out property <int> pagina;
@@ -219,6 +226,13 @@ export component Janela inherits Window {
     callback testa-chave();
     callback apaga-chave();
     callback abre-ajuda();
+    callback entra-na-conta();
+    callback envia-codigo();
+    callback abre-login();
+    callback cancela-login();
+    callback testa-conta();
+    callback sai-da-conta();
+    callback baixa-claude();
     callback para-programa(int);
     callback volta-programa(int);
     callback esquece-palavra(int);
@@ -356,7 +370,7 @@ export component Janela inherits Window {
                         }
                         for item in [
                             { nome: "O que sai do computador", texto: "Quase tudo o que você digita, frase por frase, em todos os programas, menos nos que estão em “Programas” e em campo de senha." },
-                            { nome: "Para onde vai", texto: "Direto deste computador para a Anthropic, a empresa da IA, com a sua chave. Quem faz o Tecla Certa não recebe nada." },
+                            { nome: "Para onde vai", texto: root.conta-existe ? "Direto deste computador para a Anthropic, a empresa da IA, com a sua conta ou a sua chave. Quem faz o Tecla Certa não recebe nada." : "Direto deste computador para a Anthropic, a empresa da IA, com a sua chave. Quem faz o Tecla Certa não recebe nada." },
                             { nome: "Quando", texto: "Quando você para de digitar por um instante, ou a cada 6 palavras. Se você escolher “Só no atalho”, só quando você apertar." },
                             { nome: "O que fica escondido", texto: "E-mail, link e número com 4 algarismos ou mais saem trocados por x e 0. Nome, endereço e assunto da conversa não dá para esconder." },
                             { nome: "O que a Anthropic guarda", texto: "Ela apaga o que recebe em até 30 dias, com exceções, e não treina a IA com isso sem a sua permissão." },
@@ -380,7 +394,7 @@ export component Janela inherits Window {
                         }
                         Interruptor {
                             texto: "Corrigir também com a IA";
-                            ajuda: "Lê a frase inteira e acerta o que o dicionário não vê. Precisa de internet e de uma chave sua.";
+                            ajuda: root.conta-existe ? "Lê a frase inteira e acerta o que o dicionário não vê. Precisa de internet e da sua conta Claude ou de uma chave." : "Lê a frase inteira e acerta o que o dicionário não vê. Precisa de internet e de uma chave sua.";
                             ligado <=> root.ia;
                             mudou => {
                                 if (root.ia) {
@@ -412,7 +426,73 @@ export component Janela inherits Window {
                             qual <=> root.ia-atalho;
                             mudou => { root.mudou(); }
                         }
-                        Linha {
+                        if root.conta-existe : Linha {
+                            Texto { text: "Conta Claude"; }
+                            if !root.entrando : HorizontalLayout {
+                                spacing: 0.8rem;
+                                Ajuda {
+                                    text: root.conta-ligada ? "Conectada. A IA usa a sua assinatura, com o mesmo limite do Claude Code." : root.falta-claude ? "Usa a sua assinatura no lugar da chave. Precisa do Claude Code instalado neste computador." : "Usa a sua assinatura no lugar da chave, com o mesmo limite do Claude Code.";
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                                if !root.conta-ligada && root.falta-claude : Button {
+                                    text: "Baixar o Claude Code";
+                                    clicked => { root.baixa-claude(); }
+                                }
+                                if !root.conta-ligada : Button {
+                                    text: "Entrar com Claude";
+                                    primary: true;
+                                    enabled: !root.trabalhando;
+                                    clicked => { root.recado-da-conta = true; root.entra-na-conta(); }
+                                }
+                                if root.conta-ligada : Button {
+                                    text: "Testar";
+                                    accessible-label: "Testar a conta Claude";
+                                    enabled: !root.trabalhando;
+                                    clicked => { root.recado-da-conta = true; root.testa-conta(); }
+                                }
+                                if root.conta-ligada : Button {
+                                    text: "Sair";
+                                    accessible-label: "Sair da conta Claude";
+                                    enabled: !root.trabalhando;
+                                    clicked => { root.recado-da-conta = true; root.sai-da-conta(); }
+                                }
+                            }
+                            if root.entrando : Ajuda { text: "Autorize no navegador que abriu. Esta janela percebe quando você terminar."; }
+                            if root.entrando : HorizontalLayout {
+                                spacing: 0.8rem;
+                                LineEdit {
+                                    accessible-label: "Código do Claude";
+                                    placeholder-text: "Se aparecer um código, cole aqui";
+                                    input-type: password;
+                                    text <=> root.codigo;
+                                    accepted => { root.envia-codigo(); }
+                                }
+                                Button {
+                                    text: "Enviar código";
+                                    enabled: root.codigo != "";
+                                    clicked => { root.envia-codigo(); }
+                                }
+                            }
+                            if root.entrando : HorizontalLayout {
+                                alignment: start;
+                                spacing: 0.8rem;
+                                Button {
+                                    text: "Abrir o navegador de novo";
+                                    enabled: root.endereco != "";
+                                    clicked => { root.abre-login(); }
+                                }
+                                Button {
+                                    text: "Cancelar";
+                                    clicked => { root.cancela-login(); }
+                                }
+                            }
+                            if root.recado != "" && root.recado-da-conta : Recado {
+                                text: root.recado;
+                                ruim: root.recado-ruim;
+                            }
+                        }
+                        if !root.conta-ligada : Linha {
                             Texto {
                                 text: "Chave da Anthropic";
                             }
@@ -424,16 +504,16 @@ export component Janela inherits Window {
                                     input-type: password;
                                     enabled: !root.trabalhando;
                                     text <=> root.chave;
-                                    accepted => { root.grava-chave(); }
+                                    accepted => { root.recado-da-conta = false; root.grava-chave(); }
                                 }
                                 Button {
                                     text: "Gravar e testar";
                                     primary: root.chave != "";
                                     enabled: root.chave != "" && !root.trabalhando;
-                                    clicked => { root.grava-chave(); }
+                                    clicked => { root.recado-da-conta = false; root.grava-chave(); }
                                 }
                             }
-                            if root.recado != "" : Recado {
+                            if root.recado != "" && !root.recado-da-conta : Recado {
                                 text: root.recado;
                                 ruim: root.recado-ruim;
                             }
@@ -448,20 +528,21 @@ export component Janela inherits Window {
                                     text: "Testar";
                                     accessible-label: "Testar a chave gravada";
                                     enabled: !root.trabalhando;
-                                    clicked => { root.testa-chave(); }
+                                    clicked => { root.recado-da-conta = false; root.testa-chave(); }
                                 }
                                 Button {
                                     text: root.apagando ? "Apagar mesmo" : "Apagar";
                                     accessible-label: self.text + " a chave gravada";
                                     enabled: !root.trabalhando;
                                     clicked => {
+                                        root.recado-da-conta = false;
                                         if (root.apagando) { root.apaga-chave(); }
                                         root.apagando = !root.apagando;
                                     }
                                 }
                             }
                         }
-                        Linha {
+                        if !root.conta-ligada : Linha {
                             Texto { text: "Como criar uma chave"; }
                             Ajuda { text: "1. Entre em platform.claude.com e ponha crédito na conta. Quem escreve mil palavras por dia gasta perto de US$\u{a0}0,35 por mês."; }
                             Ajuda { text: "2. Crie uma chave e escolha um workspace em “Scope”. A chave da organização inteira não funciona aqui."; }

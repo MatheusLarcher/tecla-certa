@@ -5,6 +5,7 @@
   "ia_modo": "sozinha",
   "ia_atalho": "F9",
   "ia_chave": false,
+  "ia_conta": false,
   "desligado_em": [
     "org.kde.konsole", "org.kde.yakuake", "gnome-terminal*", "org.gnome.terminal", "org.gnome.ptyxis*", "org.gnome.console",
     "xterm", "alacritty", "kitty", "foot", "tilix", "terminator", "xfce4-terminal", "*wezterm*", "*ghostty*", "*warp*",

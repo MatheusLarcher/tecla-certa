@@ -12,8 +12,6 @@ versao=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
 numero=$(sed -n 's/.*versionCode = \(.*\)/\1/p' app/build.gradle.kts)
 nome=../loja/tecla-certa_${versao}_${numero}
 
-# Sem isto, a biblioteca pronta carregaria o caminho da pasta de quem compilou.
-export RUSTFLAGS="--remap-path-prefix=$HOME=/x ${RUSTFLAGS:-}"
 ./gradlew bundleNouserlib assembleNouserlib
 
 mkdir -p ../loja

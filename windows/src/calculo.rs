@@ -1,5 +1,6 @@
 //! O que demora, fora do gancho: a conta do motor e a conversa com a IA.
 
+use crate::conta::ContaClaude;
 use crate::logica::{Leitura, Pedido, PedidoIa};
 use crate::sistema;
 use std::path::PathBuf;
@@ -93,26 +94,43 @@ impl Calculo {
     }
 }
 
+/// Quem responde aos pedidos.
+enum Quem {
+    Chave(Option<Ia>),
+    Conta(ContaClaude),
+}
+
 /// `None` faz ler a chave de novo no próximo pedido.
 pub fn abre_ia(conta: Sender<Conta>, correio: Correio) -> UnboundedSender<Option<PedidoIa>> {
     let (envia, mut recebe) = tokio::sync::mpsc::unbounded_channel::<Option<PedidoIa>>();
     thread::spawn(move || {
         let andamento = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio");
         andamento.block_on(async {
-            let mut ia: Option<Ia> = None;
+            let mut quem: Option<Quem> = None;
             while let Some(pedido) = recebe.recv().await {
                 let Some(pedido) = pedido else {
-                    ia = None;
+                    quem = None;
                     continue;
                 };
-                if ia.is_none() {
-                    let Some(chave) = sistema::le_chave() else {
-                        correio.manda(Recado::Falha(Some((true, "Falta gravar a chave da IA.".into()))));
-                        continue;
+                if quem.is_none() {
+                    quem = match quem_responde(&conta, &correio) {
+                        Ok(quem) => Some(quem),
+                        Err(falha) => {
+                            correio.manda(Recado::Falha(Some(falha)));
+                            continue;
+                        }
                     };
-                    ia = Ia::nova(&chave).ok();
                 }
-                let (ia, conta, correio) = (ia.clone(), conta.clone(), correio.clone());
+                let ia = match quem.as_mut().expect("acabou de abrir") {
+                    Quem::Chave(ia) => ia.clone(),
+                    Quem::Conta(claude) => {
+                        if claude.pede(pedido).is_err() {
+                            quem = None; // o próximo pedido abre outro
+                        }
+                        continue;
+                    }
+                };
+                let (conta, correio) = (conta.clone(), correio.clone());
                 tokio::spawn(async move {
                     let resposta = match ia {
                         Some(ia) => ia.corrige(&pedido.texto()).await,
@@ -133,4 +151,15 @@ pub fn abre_ia(conta: Sender<Conta>, correio: Correio) -> UnboundedSender<Option
         });
     });
     envia
+}
+
+/// O erro diz se só mexendo na chave ou na conta resolve.
+fn quem_responde(conta: &Sender<Conta>, correio: &Correio) -> Result<Quem, (bool, String)> {
+    if !sistema::usa_conta() {
+        let chave = sistema::le(sistema::CHAVE).ok_or((true, "Falta gravar a chave da IA.".to_owned()))?;
+        return Ok(Quem::Chave(Ia::nova(&chave).ok()));
+    }
+    let token = sistema::le(sistema::CONTA).ok_or((true, "Falta entrar na conta Claude.".to_owned()))?;
+    let claude = ContaClaude::abre(&token, conta.clone(), correio.clone());
+    claude.map(Quem::Conta).map_err(|_| (false, "O auxiliar da IA não abriu.".to_owned()))
 }

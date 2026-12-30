@@ -3,8 +3,9 @@
 use crate::corretor;
 use serde_json::{Value, json};
 use std::ffi::c_void;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::{env, fs, io, ptr, slice};
 use tecla_certa::ajustes::Ajustes;
 use tecla_certa_ia::Ia;
@@ -25,7 +26,8 @@ type Resultado = Result<String, String>;
 
 const ABRE_JUNTO: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 const NOME: PCWSTR = w!("Tecla Certa");
-const CHAVE: PCWSTR = w!("Tecla Certa: chave da IA (Anthropic)");
+pub const CHAVE: PCWSTR = w!("Tecla Certa: chave da IA (Anthropic)");
+pub const CONTA: PCWSTR = w!("Tecla Certa: token do Claude Code (1 ano)");
 
 // ---- o registro
 
@@ -135,12 +137,12 @@ fn programas() -> Vec<Value> {
     achados
 }
 
-// ---- a chave, no Gerenciador de Credenciais
+// ---- a chave ou o token da conta, no Gerenciador de Credenciais
 
-pub fn le_chave() -> Option<String> {
+pub fn le(qual: PCWSTR) -> Option<String> {
     let mut achada = ptr::null_mut();
     unsafe {
-        CredReadW(CHAVE, CRED_TYPE_GENERIC, None, &mut achada).ok()?;
+        CredReadW(qual, CRED_TYPE_GENERIC, None, &mut achada).ok()?;
         let c = &*achada;
         let chave = slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec();
         CredFree(achada.cast());
@@ -155,44 +157,105 @@ pub fn grava_chave() -> Resultado {
     if chave.is_empty() || !chave.chars().all(|c| c.is_ascii_graphic()) {
         return Err("Isto não parece uma chave da Anthropic. Copie a chave inteira e cole de novo.".into());
     }
-    let mut dados = chave.as_bytes().to_vec();
+    grava(CHAVE, chave)?;
+    anota("ia_chave", true)?;
+    Ok("Chave gravada.".into())
+}
+
+fn grava(qual: PCWSTR, segredo: &str) -> Result<(), String> {
+    let mut dados = segredo.as_bytes().to_vec();
     let credencial = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
-        TargetName: PWSTR(CHAVE.0.cast_mut()),
+        TargetName: PWSTR(qual.0.cast_mut()),
         UserName: PWSTR(NOME.0.cast_mut()),
         CredentialBlob: dados.as_mut_ptr(),
         CredentialBlobSize: dados.len() as u32,
         Persist: CRED_PERSIST_LOCAL_MACHINE,
         ..Default::default()
     };
-    unsafe { CredWriteW(&credencial, 0) }.map_err(|erro| format!("O Windows não gravou a chave: {erro}"))?;
-    anota_chave(true)?;
-    Ok("Chave gravada.".into())
+    unsafe { CredWriteW(&credencial, 0) }.map_err(|erro| format!("O cofre do Windows não gravou: {erro}"))
+}
+
+fn apaga(qual: PCWSTR) -> Result<(), String> {
+    if le(qual).is_none() {
+        return Ok(());
+    }
+    unsafe { CredDeleteW(qual, CRED_TYPE_GENERIC, None) }
+        .map_err(|erro| format!("O cofre do Windows não apagou: {erro}"))
 }
 
 pub fn apaga_chave() -> Resultado {
-    if le_chave().is_some() {
-        unsafe { CredDeleteW(CHAVE, CRED_TYPE_GENERIC, None) }
-            .map_err(|erro| format!("O Windows não apagou a chave: {erro}"))?;
-    }
-    anota_chave(false)?;
+    apaga(CHAVE)?;
+    anota("ia_chave", false)?;
     Ok("Chave apagada.".into())
 }
 
-/// O corretor vigia os ajustes: é assim que ele fica sabendo da chave nova.
-fn anota_chave(tem: bool) -> Result<(), String> {
-    Ajustes::do_usuario()
-        .grava([("ia_chave", tem.into())])
-        .map_err(|erro| format!("Não deu para gravar os ajustes: {erro}"))
+/// O corretor vigia os ajustes: é assim que ele fica sabendo da chave ou da conta nova.
+fn anota(qual: &'static str, tem: bool) -> Result<(), String> {
+    Ajustes::do_usuario().grava([(qual, tem.into())]).map_err(|erro| format!("Não deu para gravar os ajustes: {erro}"))
 }
 
 pub fn testa_chave() -> Resultado {
-    let chave = le_chave().ok_or("Nenhuma chave gravada.")?;
+    let chave = le(CHAVE).ok_or("Nenhuma chave gravada.")?;
     let espera = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|erro| erro.to_string())?;
     let pergunta = async { Ia::nova(&chave)?.corrige("eu quero sabe mais não deu").await };
     espera.block_on(pergunta).map_err(|falha| falha.explica())?;
-    anota_chave(true)?; // se a IA tinha parado, volta
+    anota("ia_chave", true)?; // se a IA tinha parado, volta
     Ok("A chave funciona.".into())
+}
+
+// ---- a conta Claude
+
+/// Só existe no pacote pessoal.
+pub fn auxiliar_da_conta() -> PathBuf {
+    env::current_exe().unwrap_or_default().with_file_name("tecla-certa-claude.exe")
+}
+
+pub fn usa_conta() -> bool {
+    Ajustes::do_usuario().le()["ia_conta"] == true && auxiliar_da_conta().exists()
+}
+
+/// O token vem do auxiliar por um cano e vai direto para o cofre: não aparece na tela nem em arquivo.
+pub fn entra_na_conta() -> Resultado {
+    let nao_abriu = |erro| format!("O auxiliar da conta não abriu: {erro}");
+    let mut auxiliar =
+        Command::new(auxiliar_da_conta()).arg("entrar").stdout(Stdio::piped()).spawn().map_err(nao_abriu)?;
+    for linha in BufReader::new(auxiliar.stdout.take().expect("saída")).lines().map_while(Result::ok) {
+        let r: Value = serde_json::from_str(&linha).unwrap_or_default();
+        if let Some(erro) = r["erro"].as_str() {
+            return Err(erro.into());
+        }
+        let Some(token) = r["token"].as_str() else {
+            println!("{linha}"); // o endereço e os avisos, para a janela
+            continue;
+        };
+        grava(CONTA, token)?;
+        anota("ia_conta", true)?;
+        return Ok("Conta Claude conectada.".into());
+    }
+    Err("O login não terminou. Tente de novo.".into())
+}
+
+pub fn testa_conta() -> Resultado {
+    let token = le(CONTA).ok_or("Falta entrar na conta Claude.")?;
+    let pergunta = || -> io::Result<Value> {
+        let mut auxiliar = Command::new(auxiliar_da_conta()).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
+        let pedido = json!({ "id": 1, "frase": "eu quero sabe mais não deu" });
+        writeln!(auxiliar.stdin.take().expect("entrada"), "{token}\n{pedido}")?;
+        Ok(serde_json::from_slice(&auxiliar.wait_with_output()?.stdout)?)
+    };
+    let r = pergunta().map_err(|erro| format!("O auxiliar da conta não respondeu: {erro}"))?;
+    if let Some(motivo) = r["motivo"].as_str() {
+        return Err(motivo.into());
+    }
+    anota("ia_conta", true)?; // se a IA tinha parado, volta
+    Ok("A conta funciona.".into())
+}
+
+pub fn sai_da_conta() -> Resultado {
+    apaga(CONTA)?;
+    anota("ia_conta", false)?;
+    Ok("Conta Claude tirada deste computador.".into())
 }
 
 // ---- ligar e desligar
@@ -260,5 +323,11 @@ pub fn desliga() -> Resultado {
 pub fn resumo() -> String {
     // 10,5 pontos são os 14 pixels do texto comum do Windows.
     let letra = 10.5 * escala_da_letra();
-    json!({ "ativo": abre_junto(), "falha": corretor::falha(), "letra": letra, "programas": programas() }).to_string()
+    let auxiliar = auxiliar_da_conta();
+    let tem_claude = || Command::new(&auxiliar).arg("estado").status().is_ok_and(|s| s.success());
+    json!({
+        "ativo": abre_junto(), "falha": corretor::falha(), "letra": letra, "programas": programas(),
+        "tem_claude": auxiliar.exists().then(tem_claude),
+    })
+    .to_string()
 }

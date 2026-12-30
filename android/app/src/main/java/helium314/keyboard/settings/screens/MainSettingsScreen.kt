@@ -73,7 +73,7 @@ fun MainSettingsScreen(
                 Preference(
                     name = stringResource(R.string.settings_screen_toolbar),
                     onClick = onClickToolbar,
-                    icon = R.drawable.ic_settings_toolbar
+                    icon = R.drawable.op_view_week
                 ) { NextScreenIcon() }
                 if (JniUtils.sHaveGestureLib)
                     Preference(

@@ -7,7 +7,10 @@ mod sistema;
 use serde_json::Value;
 use sistema::Programa;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use std::cell::RefCell;
+use std::io::Write;
 use std::path::Path;
+use std::process::ChildStdin;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 use std::{fs, thread};
@@ -17,6 +20,7 @@ use tecla_certa::ajustes::{self, Ajustes, casa};
 slint::include_modules!();
 
 const AJUDA: &str = "https://platform.claude.com/docs/en/get-api-key";
+const CLAUDE_CODE: &str = "https://code.claude.com/docs/pt/setup";
 // As duas listas não se cruzam: o mesmo atalho não serve para as duas coisas.
 const ATALHOS: &[&str] = &["Shift+F9", "Shift+F8", "Shift+F7", "Pause"];
 const ATALHOS_DA_IA: &[&str] = &["F9", "F8", "F7", "Ctrl+F9", "Ctrl+F8", "Ctrl+F7"];
@@ -71,6 +75,9 @@ fn main() -> Result<(), slint::PlatformError> {
     janela.set_ativo(resumo.ativo);
     janela.set_falha(resumo.falha.as_str().into());
     janela.set_como_ativa(sistema::COMO_ATIVA.into());
+    janela.set_conta_existe(resumo.tem_claude.is_some());
+    janela.set_falta_claude(resumo.tem_claude == Some(false));
+    let conta_existe = resumo.tem_claude.is_some();
 
     let ajustes = Rc::new(Ajustes::do_usuario());
     let mut programas = resumo.programas;
@@ -94,6 +101,7 @@ fn main() -> Result<(), slint::PlatformError> {
             janela.set_ligado(atuais["ligado"] == true);
             janela.set_ia(atuais["ia"] == true);
             janela.set_chave_gravada(atuais["ia_chave"] == true);
+            janela.set_conta_ligada(conta_existe && atuais["ia_conta"] == true);
             janela.set_ia_modo(MODOS.iter().position(|m| *m == texto("ia_modo")).unwrap_or(0) as i32);
             let (opcoes, qual) = escolha(ATALHOS, &texto("atalho"));
             janela.set_atalhos(opcoes);
@@ -140,8 +148,9 @@ fn main() -> Result<(), slint::PlatformError> {
         move || {
             grava(vec![("ia", true.into())]);
             let janela = janela.unwrap();
-            if !janela.get_chave_gravada() {
-                conta(&janela, Ok("IA ligada. Falta gravar a chave para ela começar.".into()));
+            if !janela.get_chave_gravada() && !janela.get_conta_ligada() {
+                let falta = if conta_existe { "entrar na conta ou gravar uma chave" } else { "gravar a chave" };
+                conta(&janela, Ok(format!("IA ligada. Falta {falta} para ela começar.")));
             }
         }
     });
@@ -171,12 +180,66 @@ fn main() -> Result<(), slint::PlatformError> {
     janela.on_testa_chave(move || no_fundo(&nova.unwrap(), "Testando a chave…", sistema::testa_chave));
     let nova = janela.as_weak();
     janela.on_apaga_chave(move || no_fundo(&nova.unwrap(), "Apagando a chave…", sistema::apaga_chave));
-    let nova = janela.as_weak();
-    janela.on_abre_ajuda(move || {
-        if sistema::abre(AJUDA).is_err() {
-            conta(&nova.unwrap(), Err(format!("Não deu para abrir o navegador. O endereço é {AJUDA}")));
+
+    // Existe enquanto a pessoa está no navegador. Fechar cancela o login, e fechar a janela também.
+    let login: Rc<RefCell<Option<ChildStdin>>> = Rc::default();
+    janela.on_entra_na_conta({
+        let (janela, login) = (janela.as_weak(), login.clone());
+        move || {
+            let janela = janela.unwrap();
+            conta(&janela, Ok(String::new()));
+            let mut comando = match sistema::abre_login() {
+                Ok(comando) => comando,
+                Err(erro) => return conta(&janela, Err(erro)),
+            };
+            *login.borrow_mut() = comando.stdin.take();
+            janela.set_endereco(SharedString::new());
+            janela.set_entrando(true);
+            let volta = janela.as_weak();
+            thread::spawn(move || {
+                let resultado = sistema::acompanha_login(comando, |r| {
+                    let _ = volta.upgrade_in_event_loop(move |janela| match r["aviso"].as_str() {
+                        Some(aviso) => conta(&janela, Err(aviso.into())),
+                        None => janela.set_endereco(r["endereco"].as_str().unwrap_or_default().into()),
+                    });
+                });
+                let _ = volta.upgrade_in_event_loop(move |janela| {
+                    janela.set_entrando(false);
+                    conta(&janela, resultado);
+                    janela.invoke_atualiza();
+                });
+            });
         }
     });
+    janela.on_envia_codigo({
+        let (janela, login) = (janela.as_weak(), login.clone());
+        move || {
+            let janela = janela.unwrap();
+            let codigo = janela.get_codigo();
+            janela.set_codigo(SharedString::new());
+            if let Some(login) = login.borrow_mut().as_mut() {
+                conta(&janela, Ok("Conferindo o código…".into()));
+                let _ = writeln!(login, "{codigo}"); // o login acabou agora mesmo: quem conta é ele
+            }
+        }
+    });
+    janela.on_cancela_login(move || drop(login.borrow_mut().take()));
+    let nova = janela.as_weak();
+    janela.on_testa_conta(move || no_fundo(&nova.unwrap(), "Testando a conta…", sistema::testa_conta));
+    let nova = janela.as_weak();
+    janela.on_sai_da_conta(move || no_fundo(&nova.unwrap(), "Saindo da conta…", sistema::sai_da_conta));
+
+    let abre = |janela: slint::Weak<Janela>, endereco: &str| {
+        if sistema::abre(endereco).is_err() {
+            conta(&janela.unwrap(), Err(format!("Não deu para abrir o navegador. O endereço é {endereco}")));
+        }
+    };
+    let nova = janela.as_weak();
+    janela.on_abre_ajuda(move || abre(nova.clone(), AJUDA));
+    let nova = janela.as_weak();
+    janela.on_baixa_claude(move || abre(nova.clone(), CLAUDE_CODE));
+    let nova = janela.as_weak();
+    janela.on_abre_login(move || abre(nova.clone(), &nova.unwrap().get_endereco()));
 
     janela.on_para_programa({
         let (separados, grava) = (separados.clone(), grava.clone());
