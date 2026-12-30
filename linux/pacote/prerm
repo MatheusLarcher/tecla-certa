@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+# Quem está com o corretor ligado volta ao que tinha antes: sem o motor, o IBus deixaria o teclado no layout americano.
+[ "$1" = remove ] || exit 0
+getent passwd | while IFS=: read -r nome _ uid _ _ casa _; do
+    [ -f "$casa/.config/tecla-certa/antes.json" ] || continue
+    pasta=/run/user/$uid
+    if [ -S "$pasta/bus" ]; then
+        runuser -u "$nome" -- env HOME="$casa" XDG_RUNTIME_DIR="$pasta" DBUS_SESSION_BUS_ADDRESS="unix:path=$pasta/bus" \
+            tecla-certa desligar || true
+    else
+        runuser -u "$nome" -- env HOME="$casa" dbus-run-session -- tecla-certa desligar || true
+    fi
+done

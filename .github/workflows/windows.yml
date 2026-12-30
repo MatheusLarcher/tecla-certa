@@ -1,0 +1,42 @@
+# Monta o pacote da Microsoft Store. Só roda quando alguém pede: aba Actions, "Pacote do Windows", "Run workflow".
+name: Pacote do Windows
+on:
+  workflow_dispatch:
+    inputs:
+      nome:
+        description: Name do Partner Center
+        default: LarcherTech.TeclaCerta
+      editor:
+        description: Publisher do Partner Center
+        default: CN=LarcherTech
+      editor_visivel:
+        description: PublisherDisplayName do Partner Center
+        default: LarcherTech
+      teste:
+        description: Pacote só para experimentar, nunca para a loja
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compila e monta
+        shell: pwsh
+        env: # o que a pessoa escreve chega como valor, nunca como comando
+          NOME: ${{ inputs.nome }}
+          EDITOR: ${{ inputs.editor }}
+          EDITOR_VISIVEL: ${{ inputs.editor_visivel }}
+          TESTE: ${{ inputs.teste }}
+        run: windows/pacote/monta.ps1 -Nome $env:NOME -Editor $env:EDITOR -EditorVisivel $env:EDITOR_VISIVEL -Teste:($env:TESTE -eq "true")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tecla-certa-msix${{ inputs.teste && '-teste' || '' }}
+          path: target/tecla-certa_*.msix
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,28 @@
+[package]
+name = "tecla-certa-ia"
+description = "Chamada da IA no computador, com a chave da pessoa"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Aceita o endereço do servidor falso, em TECLA_CERTA_ENDERECO. Só para os testes: nunca entra no pacote.
+teste = []
+
+[dependencies]
+serde_json = "1"
+tecla-certa-motor = { path = "../motor" }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+# A segurança de rede do próprio Windows, que não compila código C.
+anthropic = { version = "0.5.0", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(not(windows))'.dependencies]
+anthropic = { version = "0.5.0", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+servidor-falso = { path = "../servidor-falso" }
+tecla-certa-ia = { path = ".", features = ["teste"] }
+tokio = { version = "1", features = ["macros"] }

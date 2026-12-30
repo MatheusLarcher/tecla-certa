@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Ícone de uma cor só (Android 13 em diante): sem a tampa da tecla, que viraria um borrão -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="20.4" android:translateY="18.3" android:scaleX="1.05" android:scaleY="1.05">
+        <path android:strokeColor="#ffffff" android:strokeWidth="3"
+            android:pathData="M18,9.5h28a7.5,7.5 0 0 1 7.5,7.5v24a7.5,7.5 0 0 1 -7.5,7.5h-28a7.5,7.5 0 0 1 -7.5,-7.5v-24a7.5,7.5 0 0 1 7.5,-7.5z"/>
+        <path android:strokeColor="#ffffff" android:strokeWidth="4" android:strokeLineCap="round"
+            android:pathData="M22.5,19.5c2.6,-3.6 5.4,-3.4 9,-1.4s6.8,2.2 9.5,-1.4"/>
+        <path android:strokeColor="#ffffff" android:strokeWidth="4.6" android:strokeLineCap="round"
+            android:pathData="M39.5,27.5v14.5M39.5,34.5a7.6,7.6 0 1 1 -15.2,0a7.6,7.6 0 0 1 15.2,0z"/>
+        <path android:strokeColor="#ffffff" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M24,55l5,3.2L40,53"/>
+    </group>
+</vector>

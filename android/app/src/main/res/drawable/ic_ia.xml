@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:height="24dp"
+    android:width="24dp"
+    android:viewportHeight="24"
+    android:viewportWidth="24" >
+    <path android:fillColor="#FFF"
+        android:pathData="M4.2,5.5h2.7v13h-2.7z M13.3,5.5h3l4.9,13h-2.9l-1,-2.9h-5l-1,2.9h-2.9z M13.1,13.3h3.4l-1.7,-5z"/>
+</vector>

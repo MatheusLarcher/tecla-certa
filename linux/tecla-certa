@@ -1,0 +1,236 @@
+#!/usr/bin/python3 -BEs
+"""Tecla Certa, corretor de português do Brasil.
+
+  tecla-certa                  abre as configurações
+  tecla-certa ligar            põe o corretor no teclado deste usuário
+  tecla-certa desligar         tira e devolve o que havia antes
+  tecla-certa estado
+  tecla-certa chave gravar     lê a chave da IA na entrada, nunca na linha de comando
+  tecla-certa chave apagar | testar | estado
+  tecla-certa resumo           o que a janela de configurações precisa saber, em JSON
+"""
+import getpass
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from gi.repository import Gio, GLib
+
+import ajustes
+import cofre
+
+GUARDADO = ajustes.ARQUIVO.with_name("antes.json")  # existe enquanto o corretor está ligado
+PAINEL = "/usr/share/applications/org.freedesktop.IBus.Panel.Wayland.Gtk3.desktop"
+KWINRC = ["--file", "kwinrc", "--group", "Wayland", "--key"]
+AUSENTE = "(não definido)"
+
+
+def roda(*comando):
+    return subprocess.run(comando, capture_output=True, text=True, check=False).stdout.strip()
+
+
+class Dconf:
+    """Valores do IBus e do GNOME. None quer dizer que a pessoa nunca mexeu."""
+
+    def __init__(self, esquema):
+        self.s = Gio.Settings.new(esquema)
+
+    def le(self, chave):
+        valor = self.s.get_user_value(chave)
+        return None if valor is None else valor.unpack()
+
+    def poe(self, chave, valor):
+        if valor is None:
+            self.s.reset(chave)
+        else:
+            self.s.set_value(chave, GLib.Variant(self.s.get_value(chave).get_type_string(), valor))
+        Gio.Settings.sync()
+
+
+class Kde:
+    """O KWin inicia o IBus como método de entrada, e o IBus já abre com o nosso motor."""
+
+    def __init__(self):
+        self.ibus = Dconf("org.freedesktop.ibus.general")
+
+    def kwinrc(self, chave):
+        valor = roda("kreadconfig6", *KWINRC, chave, "--default", AUSENTE)
+        return None if valor == AUSENTE else valor
+
+    def poe_kwinrc(self, chave, valor):
+        roda("kwriteconfig6", *KWINRC, chave, "--notify", *(["--delete", ""] if valor is None else [valor]))
+
+    def teclado_virtual(self, ligado):
+        """O KWin lê esta opção só ao abrir; por aqui ela vale na hora."""
+        roda("busctl", "--user", "set-property", "org.kde.KWin", "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard",
+             "enabled", "b", ligado)
+
+    def le(self):
+        return {"InputMethod": self.kwinrc("InputMethod"),
+                "VirtualKeyboardEnabled": self.kwinrc("VirtualKeyboardEnabled"),
+                "preload-engines": self.ibus.le("preload-engines"), "engines-order": self.ibus.le("engines-order")}
+
+    def liga(self, antes):
+        if not os.path.exists(PAINEL):
+            sys.exit("Este sistema tem um IBus antigo demais para o KDE no Wayland. Instale o IBus 1.5.29 ou mais novo.")
+        for chave in ("preload-engines", "engines-order"):
+            self.ibus.poe(chave, [ajustes.MOTOR] + [m for m in antes[chave] or [] if m != ajustes.MOTOR])
+        roda("ibus", "write-cache")
+        self.teclado_virtual("true")
+        self.poe_kwinrc("VirtualKeyboardEnabled", "true")
+        self.poe_kwinrc("InputMethod", PAINEL)
+
+    def desliga(self, antes):
+        for chave in ("preload-engines", "engines-order"):
+            self.ibus.poe(chave, antes[chave])
+        if self.kwinrc("InputMethod") != PAINEL:
+            return  # a pessoa já escolheu outro método de entrada: não mexe
+        self.poe_kwinrc("InputMethod", antes["InputMethod"])
+        self.teclado_virtual("false" if antes["VirtualKeyboardEnabled"] == "false" else "true")
+        self.poe_kwinrc("VirtualKeyboardEnabled", antes["VirtualKeyboardEnabled"])
+        roda("busctl", "--user", "call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s",
+             ajustes.NOME)
+
+
+class Gnome:
+    """O corretor entra como primeira fonte de entrada."""
+
+    NOSSA = ("ibus", ajustes.MOTOR)
+
+    def __init__(self):
+        self.fontes = Dconf("org.gnome.desktop.input-sources")
+
+    def le(self):
+        return {"sources": self.fontes.le("sources")}
+
+    def liga(self, _antes):
+        roda("ibus", "write-cache")
+        todas = self.fontes.s.get_value("sources").unpack()
+        self.fontes.poe("sources", [self.NOSSA] + [f for f in todas if f != self.NOSSA])
+
+    def desliga(self, antes):
+        atuais = [f for f in self.fontes.s.get_value("sources").unpack() if f != self.NOSSA]
+        iguais = atuais == [tuple(f) for f in antes["sources"] or []]
+        self.fontes.poe("sources", None if antes["sources"] is None and not iguais and len(atuais) < 2 else atuais)
+
+
+def ambiente(nome):
+    return {"kde": Kde, "gnome": Gnome}[nome]()
+
+
+def descobre():
+    area = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+    if "kde" in area and os.environ.get("XDG_SESSION_TYPE") == "wayland":
+        return "kde"
+    if "gnome" in area:
+        return "gnome"
+    sys.exit("Aqui não dá para ligar sozinho. Abra as Preferências do IBus e adicione Português, Tecla Certa.")
+
+
+def liga():
+    if not GUARDADO.exists():
+        nome = descobre()
+        GUARDADO.parent.mkdir(parents=True, exist_ok=True)
+        GUARDADO.write_text(json.dumps({"ambiente": nome} | ambiente(nome).le(), indent=2), encoding="utf-8")
+    antes = json.loads(GUARDADO.read_text(encoding="utf-8"))
+    ajustes.grava(ligado=True)
+    ambiente(antes["ambiente"]).liga(antes)
+    print("Tecla Certa ligado.")
+
+
+def desliga():
+    if GUARDADO.exists():
+        antes = json.loads(GUARDADO.read_text(encoding="utf-8"))
+        ambiente(antes["ambiente"]).desliga(antes)
+        GUARDADO.unlink()
+    print("Tecla Certa desligado.")
+
+
+def configura():
+    programa = str(ajustes.AQUI / "tecla-certa-configuracoes")
+    os.execv(programa, [programa])
+
+
+def grava_chave():
+    chave = (getpass.getpass("Cole a chave: ") if sys.stdin.isatty() else sys.stdin.readline()).strip()
+    if not chave.isascii() or not chave.isprintable() or len(chave.split()) != 1:
+        sys.exit("Isto não parece uma chave da Anthropic. Copie a chave inteira e cole de novo.")
+    with cofre.abre() as c:
+        c.grava(chave)
+    ajustes.grava(ia_chave=True)  # o motor vigia este arquivo: é assim que ele fica sabendo da chave nova
+    print("Chave gravada.")
+
+
+def apaga_chave():
+    with cofre.abre() as c:
+        c.apaga()
+    ajustes.grava(ia_chave=False)
+    print("Chave apagada.")
+
+
+def le_chave():
+    with cofre.abre() as c:
+        return c.le()
+
+
+def testa_chave():
+    chave = le_chave()
+    if not chave:
+        sys.exit("Nenhuma chave gravada.")
+    pedido = json.dumps({"id": 1, "frase": "eu quero sabe mais não deu"})
+    saida = subprocess.run([ajustes.AQUI / "tecla-certa-ia"], input=f"{chave}\n{pedido}\n", capture_output=True,
+                           text=True, check=False).stdout
+    if not saida:
+        sys.exit("O auxiliar da IA não respondeu. Instale o Tecla Certa de novo.")
+    resposta = json.loads(saida)
+    if "erro" in resposta:
+        sys.exit(resposta["motivo"])
+    ajustes.grava()  # se a IA tinha parado, volta
+    print("A chave funciona.")
+
+
+def resumo():
+    try:
+        falha = Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+            ajustes.NOME, "/", ajustes.NOME, "falha", None, None, Gio.DBusCallFlags.NO_AUTO_START, 1000).unpack()[0]
+    except GLib.Error:
+        falha = ""  # o corretor não está ligado
+    programas = []
+    for p in Gio.AppInfo.get_all():
+        if p.should_show():
+            nomes = [p.get_id().removesuffix(".desktop"), p.get_startup_wm_class()]
+            programas.append({"nome": p.get_name(), "ids": list(dict.fromkeys(n.lower() for n in nomes if n))})
+    print(json.dumps({"ativo": GUARDADO.exists(), "falha": falha, "letra": letra(), "programas": programas}))
+
+
+def letra():
+    """Tamanho da letra do sistema, em pontos."""
+    if "kde" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+        fonte = roda("kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "font").split(",")
+        return float(fonte[1]) if len(fonte) > 1 else 10
+    if not Gio.SettingsSchemaSource.get_default().lookup("org.gnome.desktop.interface", True):
+        return 10
+    interface = Gio.Settings.new("org.gnome.desktop.interface")
+    tamanho = interface.get_string("font-name").rpartition(" ")[2]
+    return float(tamanho if tamanho.isdigit() else 11) * interface.get_double("text-scaling-factor")
+
+
+ACOES = {
+    (): configura, ("ligar",): liga, ("desligar",): desliga,
+    ("estado",): lambda: print("ligado" if GUARDADO.exists() else "desligado"),
+    ("chave", "gravar"): grava_chave, ("chave", "apagar"): apaga_chave, ("chave", "testar"): testa_chave,
+    ("chave", "estado"): lambda: print("gravada" if le_chave() else "sem chave"), ("resumo",): resumo,
+}
+
+if __name__ == "__main__":
+    acao = ACOES.get(tuple(sys.argv[1:]))
+    if not acao:
+        sys.exit(__doc__.strip())
+    try:
+        acao()
+    except GLib.Error as erro:
+        sys.exit(f"O sistema não respondeu: {erro.message}")
+    except OSError as erro:
+        sys.exit(f"Não deu certo: {erro}")

@@ -1,0 +1,547 @@
+import { Button, ComboBox, LineEdit, Palette, ScrollView, Switch } from "std-widgets.slint";
+
+// De dia, caderno e caneta azul; de noite, lousa e giz. A linha vermelha é a margem do caderno, e o vermelho é a caneta
+// de quem corrige.
+global Papel {
+    out property <bool> noite: Palette.color-scheme == ColorScheme.dark;
+    out property <color> folha: noite ? #14231d : #fbfcfe;
+    out property <color> tinta: noite ? #edf2ec : #1b2a4a;
+    out property <color> tinta-fraca: noite ? #b3c5ba : #4a5a7d;
+    out property <color> pauta: noite ? #2f473b : #c9d8ee;
+    out property <color> caneta: noite ? #f0938b : #b8242f;
+}
+
+component Texto inherits Text {
+    color: Papel.tinta;
+    wrap: word-wrap;
+}
+
+component Ajuda inherits Texto {
+    color: Papel.tinta-fraca;
+}
+
+// Uma linha do caderno, com a pauta embaixo.
+component Linha inherits VerticalLayout {
+    padding-top: 0.8rem;
+    spacing: 0.8rem;
+    VerticalLayout {
+        spacing: 0.4rem;
+        @children
+    }
+    Rectangle {
+        height: 1px;
+        background: Papel.pauta;
+    }
+}
+
+component Interruptor inherits Linha {
+    in property <string> texto;
+    in property <string> ajuda;
+    in-out property <bool> ligado;
+    callback mudou();
+    HorizontalLayout {
+        Switch {
+            text: root.texto;
+            checked <=> root.ligado;
+            toggled => { root.mudou(); }
+        }
+        Rectangle { }
+    }
+    Ajuda { text: root.ajuda; }
+}
+
+component Escolha inherits Linha {
+    in property <string> texto;
+    in property <string> ajuda;
+    in property <[string]> opcoes;
+    in-out property <int> qual;
+    callback mudou();
+    HorizontalLayout {
+        spacing: 1rem;
+        Texto {
+            text: root.texto;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        ComboBox {
+            accessible-label: root.texto;
+            width: 15rem;
+            model: root.opcoes;
+            current-index <=> root.qual;
+            selected => { root.mudou(); }
+        }
+    }
+    if root.ajuda != "" : Ajuda { text: root.ajuda; }
+}
+
+// O que aconteceu com o que a pessoa acabou de pedir, ao lado de onde ela pediu.
+component Recado inherits Texto {
+    in property <bool> ruim;
+    color: root.ruim ? Papel.caneta : Papel.tinta;
+    font-weight: 600;
+    accessible-live-region: polite;
+}
+
+component Item inherits Linha {
+    in property <string> nome;
+    in property <string> acao;
+    callback feito();
+    HorizontalLayout {
+        spacing: 1rem;
+        Texto {
+            text: root.nome;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Button {
+            text: root.acao;
+            accessible-label: root.acao + ": " + root.nome;
+            clicked => { root.feito(); }
+        }
+    }
+}
+
+// Uma frase corrigida como num caderno: o errado riscado, o certo por cima.
+component Exemplo inherits Linha {
+    in property <[{ errado: string, certo: string }]> palavras;
+    in property <string> leitura;
+    HorizontalLayout {
+        accessible-role: text;
+        accessible-label: root.leitura;
+        alignment: start;
+        spacing: 0.7rem;
+        for palavra in root.palavras : VerticalLayout {
+            Text {
+                accessible-role: none;
+                text: palavra.certo;
+                color: Papel.caneta;
+                font-size: 1.15rem;
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+            Rectangle {
+                errada := Text {
+                    accessible-role: none;
+                    text: palavra.errado;
+                    color: palavra.certo == "" ? Papel.tinta : Papel.tinta-fraca;
+                    font-size: 1.7rem;
+                }
+                min-width: errada.preferred-width;
+                min-height: errada.preferred-height;
+                if palavra.certo != "" : Rectangle {
+                    y: parent.height * 0.56;
+                    height: 2px;
+                    background: Papel.caneta;
+                }
+            }
+        }
+    }
+}
+
+component Marcador inherits Rectangle {
+    in property <string> texto;
+    in property <bool> atual;
+    in property <int> lugar;
+    callback escolhe();
+    callback anda(int);
+    min-height: 2.6rem;
+    background: root.atual ? Papel.pauta.with-alpha(0.5) : area.has-hover ? Papel.pauta.with-alpha(0.25) : transparent;
+    accessible-role: tab;
+    accessible-label: root.texto;
+    accessible-item-index: root.lugar;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.atual;
+    accessible-action-default => { root.escolhe(); }
+    forward-focus: foco;
+    public function foca() { foco.focus(); }
+    foco := FocusScope {
+        key-pressed(tecla) => {
+            if (tecla.text == Key.UpArrow) { root.anda(-1); return accept; }
+            if (tecla.text == Key.DownArrow) { root.anda(1); return accept; }
+            if (tecla.text == Key.Return || tecla.text == Key.Space) { root.escolhe(); return accept; }
+            return reject;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { foco.focus(); root.escolhe(); }
+    }
+    HorizontalLayout {
+        padding-right: 1rem;
+        Text {
+            accessible-role: none;
+            text: root.texto;
+            color: Papel.tinta;
+            font-weight: root.atual ? 700 : 400;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    if foco.has-focus : Rectangle {
+        border-width: 2px;
+        border-color: Papel.tinta;
+    }
+}
+
+export component Janela inherits Window {
+    // O que o corretor e o sistema contam.
+    in property <length> letra: 13px;
+    in property <bool> ativo;
+    in property <string> como-ativa;
+    in property <string> falha;
+    in property <bool> chave-gravada;
+    in property <[string]> atalhos;
+    in property <[string]> atalhos-da-ia;
+    in property <[string]> parados;
+    in property <[string]> programas;
+    in property <[string]> palavras;
+    // O que a pessoa muda.
+    in-out property <bool> ligado;
+    in-out property <int> atalho;
+    in-out property <bool> ia;
+    in-out property <int> ia-modo;
+    in-out property <int> ia-atalho;
+    in-out property <string> chave;
+    in-out property <int> programa;
+    // Andamento.
+    in property <bool> trabalhando;
+    in-out property <string> recado;
+    in property <bool> recado-ruim;
+    in-out property <int> pagina;
+    in-out property <bool> avisando;
+    property <bool> apagando; // a chave não aparece de novo em lugar nenhum: apagar pede um segundo clique
+
+    callback atualiza();
+    callback ativa(bool);
+    callback mudou();
+    callback aceita-ia();
+    callback grava-chave();
+    callback testa-chave();
+    callback apaga-chave();
+    callback abre-ajuda();
+    callback para-programa(int);
+    callback volta-programa(int);
+    callback esquece-palavra(int);
+
+    function vai(pagina: int) {
+        root.pagina = pagina;
+        root.avisando = false;
+        root.apagando = false;
+        root.recado = "";
+        folha.content-y = 0;
+    }
+
+    title: "Tecla Certa";
+    icon: @image-url("tecla-certa.svg");
+    default-font-size: root.letra;
+    background: Papel.folha;
+    preferred-width: 52rem;
+    preferred-height: 48rem;
+    min-width: 38rem;
+    min-height: 24rem;
+
+    HorizontalLayout {
+        VerticalLayout {
+            width: round(9.5rem / 1px) * 1px;
+            padding-top: 1.6rem;
+            accessible-role: tab-list;
+            accessible-label: "Seções";
+            alignment: start;
+            corretor := Marcador {
+                texto: "Corretor";
+                lugar: 0;
+                atual: root.pagina == 0;
+                escolhe => { root.vai(0); }
+                anda(n) => { root.vai(n > 0 ? 1 : 3); n > 0 ? inteligencia.foca() : vocabulario.foca(); }
+            }
+            inteligencia := Marcador {
+                texto: "IA";
+                lugar: 1;
+                atual: root.pagina == 1;
+                escolhe => { root.vai(1); }
+                anda(n) => { root.vai(1 + n); n > 0 ? lugares.foca() : corretor.foca(); }
+            }
+            lugares := Marcador {
+                texto: "Programas";
+                lugar: 2;
+                atual: root.pagina == 2;
+                escolhe => { root.vai(2); }
+                anda(n) => { root.vai(2 + n); n > 0 ? vocabulario.foca() : inteligencia.foca(); }
+            }
+            vocabulario := Marcador {
+                texto: "Palavras";
+                lugar: 3;
+                atual: root.pagina == 3;
+                escolhe => { root.vai(3); }
+                anda(n) => { root.vai(n > 0 ? 0 : 2); n > 0 ? corretor.foca() : lugares.foca(); }
+            }
+        }
+        Rectangle {
+            width: 2px;
+            background: Papel.caneta;
+        }
+        VerticalLayout {
+            folha := ScrollView {
+                content-width: self.visible-width;
+                content-height: max(self.visible-height, conteudo.preferred-height);
+                conteudo := VerticalLayout {
+                    alignment: start;
+                    padding: 1.6rem;
+                    padding-top: 0.8rem;
+
+                    if root.pagina == 0 : VerticalLayout {
+                        Exemplo {
+                            leitura: "Exemplo: “o celualr nao liga” vira “o celular não liga”.";
+                            palavras: [
+                                { errado: "o", certo: "" }, { errado: "celualr", certo: "celular" },
+                                { errado: "nao", certo: "não" }, { errado: "liga", certo: "" }
+                            ];
+                        }
+                        if root.recado != "" : Linha {
+                            if root.recado != "" : Recado {
+                                text: root.recado;
+                                ruim: root.recado-ruim;
+                            }
+                        }
+                        if !root.ativo : Linha {
+                            Texto {
+                                text: "Falta ativar o corretor";
+                                font-size: 1.3rem;
+                                font-weight: 700;
+                            }
+                            Texto { text: root.como-ativa; }
+                            HorizontalLayout {
+                                alignment: start;
+                                padding-top: 0.4rem;
+                                Button {
+                                    text: "Ativar o corretor";
+                                    primary: true;
+                                    enabled: !root.trabalhando;
+                                    clicked => { root.ativa(true); }
+                                }
+                            }
+                        }
+                        if root.ativo : Interruptor {
+                            texto: "Corrigir enquanto digito";
+                            ajuda: "A troca entra quando você aperta espaço. Aperte Backspace logo depois para desfazer: o corretor aprende a palavra.";
+                            ligado <=> root.ligado;
+                            mudou => { root.mudou(); }
+                        }
+                        Escolha {
+                            texto: "Atalho para pausar e voltar";
+                            opcoes: root.atalhos;
+                            qual <=> root.atalho;
+                            mudou => { root.mudou(); }
+                        }
+                        if root.ativo : Linha {
+                            HorizontalLayout {
+                                alignment: start;
+                                Button {
+                                    text: "Desativar neste computador";
+                                    enabled: !root.trabalhando;
+                                    clicked => { root.ativa(false); }
+                                }
+                            }
+                            Ajuda { text: "Devolve o teclado como estava antes. Suas palavras e seus ajustes ficam guardados."; }
+                        }
+                    }
+
+                    if root.pagina == 1 && root.avisando : VerticalLayout {
+                        Linha {
+                            Texto {
+                                text: "Antes de ligar a IA";
+                                font-size: 1.3rem;
+                                font-weight: 700;
+                            }
+                        }
+                        for item in [
+                            { nome: "O que sai do computador", texto: "Quase tudo o que você digita, frase por frase, em todos os programas, menos nos que estão em “Programas” e em campo de senha." },
+                            { nome: "Para onde vai", texto: "Direto deste computador para a Anthropic, a empresa da IA, com a sua chave. Quem faz o Tecla Certa não recebe nada." },
+                            { nome: "Quando", texto: "Quando você para de digitar por um instante, ou a cada 6 palavras. Se você escolher “Só no atalho”, só quando você apertar." },
+                            { nome: "O que fica escondido", texto: "E-mail, link e número com 4 algarismos ou mais saem trocados por x e 0. Nome, endereço e assunto da conversa não dá para esconder." },
+                            { nome: "O que a Anthropic guarda", texto: "Ela apaga o que recebe em até 30 dias, com exceções, e não treina a IA com isso sem a sua permissão." },
+                            { nome: "Como desligar", texto: "Aqui mesmo, quando quiser. Enquanto a IA estiver ligada, o ícone do corretor mostra IA no lugar de TC." },
+                        ] : Linha {
+                            Texto {
+                                text: item.nome;
+                                font-weight: 700;
+                            }
+                            Texto { text: item.texto; }
+                        }
+                    }
+
+                    if root.pagina == 1 && !root.avisando : VerticalLayout {
+                        Exemplo {
+                            leitura: "Exemplo: “eu quero sabe mais não deu” vira “eu quero saber mas não deu”.";
+                            palavras: [
+                                { errado: "eu", certo: "" }, { errado: "quero", certo: "" }, { errado: "sabe", certo: "saber" },
+                                { errado: "mais", certo: "mas" }, { errado: "não", certo: "" }, { errado: "deu", certo: "" }
+                            ];
+                        }
+                        Interruptor {
+                            texto: "Corrigir também com a IA";
+                            ajuda: "Lê a frase inteira e acerta o que o dicionário não vê. Precisa de internet e de uma chave sua.";
+                            ligado <=> root.ia;
+                            mudou => {
+                                if (root.ia) {
+                                    root.ia = false;
+                                    root.avisando = true;
+                                    folha.content-y = 0;
+                                } else {
+                                    root.mudou();
+                                }
+                            }
+                        }
+                        if root.ia && root.falha != "" : Linha {
+                            Texto {
+                                text: root.falha;
+                                color: Papel.caneta;
+                                font-weight: 600;
+                            }
+                        }
+                        Escolha {
+                            texto: "Quando ela corrige";
+                            opcoes: ["Sozinha, o que é erro", "Só sugere", "Só no atalho"];
+                            qual <=> root.ia-modo;
+                            mudou => { root.mudou(); }
+                        }
+                        Escolha {
+                            texto: "Atalho da IA";
+                            ajuda: "Corrige a frase ou o texto selecionado. Nos 3 segundos depois de uma troca, desfaz.";
+                            opcoes: root.atalhos-da-ia;
+                            qual <=> root.ia-atalho;
+                            mudou => { root.mudou(); }
+                        }
+                        Linha {
+                            Texto {
+                                text: "Chave da Anthropic";
+                            }
+                            HorizontalLayout {
+                                spacing: 0.8rem;
+                                LineEdit {
+                                    accessible-label: "Chave da Anthropic";
+                                    placeholder-text: root.chave-gravada ? "Cole outra para trocar" : "Cole a chave aqui";
+                                    input-type: password;
+                                    enabled: !root.trabalhando;
+                                    text <=> root.chave;
+                                    accepted => { root.grava-chave(); }
+                                }
+                                Button {
+                                    text: "Gravar e testar";
+                                    primary: root.chave != "";
+                                    enabled: root.chave != "" && !root.trabalhando;
+                                    clicked => { root.grava-chave(); }
+                                }
+                            }
+                            if root.recado != "" : Recado {
+                                text: root.recado;
+                                ruim: root.recado-ruim;
+                            }
+                            if root.chave-gravada : HorizontalLayout {
+                                spacing: 0.8rem;
+                                Ajuda {
+                                    text: "Há uma chave gravada no cofre de senhas do sistema.";
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                                Button {
+                                    text: "Testar";
+                                    accessible-label: "Testar a chave gravada";
+                                    enabled: !root.trabalhando;
+                                    clicked => { root.testa-chave(); }
+                                }
+                                Button {
+                                    text: root.apagando ? "Apagar mesmo" : "Apagar";
+                                    accessible-label: self.text + " a chave gravada";
+                                    enabled: !root.trabalhando;
+                                    clicked => {
+                                        if (root.apagando) { root.apaga-chave(); }
+                                        root.apagando = !root.apagando;
+                                    }
+                                }
+                            }
+                        }
+                        Linha {
+                            Texto { text: "Como criar uma chave"; }
+                            Ajuda { text: "1. Entre em platform.claude.com e ponha crédito na conta. Quem escreve mil palavras por dia gasta perto de US$\u{a0}0,35 por mês."; }
+                            Ajuda { text: "2. Crie uma chave e escolha um workspace em “Scope”. A chave da organização inteira não funciona aqui."; }
+                            Ajuda { text: "3. Copie a chave, cole no campo acima e grave. Se ela vencer, a IA para, o corretor continua, e é só repetir estes passos."; }
+                            HorizontalLayout {
+                                alignment: start;
+                                Button {
+                                    text: "Abrir o passo a passo da Anthropic";
+                                    clicked => { root.abre-ajuda(); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.pagina == 2 : VerticalLayout {
+                        Linha {
+                            Texto { text: "O corretor e a IA ficam parados nestes programas."; }
+                            Ajuda { text: "Vale também para terminal, editor de código, cofre de senhas e jogo que você instalar depois."; }
+                            if root.recado != "" : Recado {
+                                text: root.recado;
+                                ruim: root.recado-ruim;
+                            }
+                        }
+                        Linha {
+                            HorizontalLayout {
+                                spacing: 0.8rem;
+                                ComboBox {
+                                    accessible-label: "Programa para parar o corretor";
+                                    horizontal-stretch: 1;
+                                    model: root.programas;
+                                    current-index <=> root.programa;
+                                }
+                                Button {
+                                    text: "Parar neste programa";
+                                    enabled: root.programas.length > 0;
+                                    clicked => { root.para-programa(root.programa); }
+                                }
+                            }
+                        }
+                        for nome[i] in root.parados : Item {
+                            nome: nome;
+                            acao: "Voltar a corrigir";
+                            feito => { root.volta-programa(i); }
+                        }
+                    }
+
+                    if root.pagina == 3 : VerticalLayout {
+                        Linha {
+                            Texto { text: root.palavras.length == 0 ? "Nenhuma palavra ensinada ainda." : "O corretor não troca nem marca estas palavras."; }
+                            Ajuda { text: "Quando ele trocar uma palavra que estava certa, aperte Backspace logo depois: ele desfaz e aprende."; }
+                            if root.recado != "" : Recado {
+                                text: root.recado;
+                                ruim: root.recado-ruim;
+                            }
+                        }
+                        for nome[i] in root.palavras : Item {
+                            nome: nome;
+                            acao: "Apagar";
+                            feito => { root.esquece-palavra(i); }
+                        }
+                    }
+                }
+            }
+            // Fora da parte que rola: precisa estar sempre à vista, também para o leitor de tela.
+            if root.avisando : HorizontalLayout {
+                alignment: start;
+                spacing: 0.8rem;
+                padding: 1.6rem;
+                padding-top: 0.8rem;
+                Button {
+                    text: "Aceitar e ligar a IA";
+                    primary: true;
+                    clicked => { root.avisando = false; inteligencia.foca(); root.aceita-ia(); }
+                }
+                Button {
+                    text: "Deixar desligada";
+                    clicked => { root.avisando = false; inteligencia.foca(); }
+                    init => { self.focus(); }
+                }
+            }
+        }
+    }
+}

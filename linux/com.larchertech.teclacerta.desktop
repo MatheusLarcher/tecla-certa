@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tecla Certa
+GenericName=Corretor de português
+Comment=Liga o corretor e muda os ajustes, a IA e as palavras ensinadas
+Exec=tecla-certa
+Icon=com.larchertech.teclacerta
+Categories=Utility;
+Keywords=corretor;ortografia;português;teclado;acento;
+StartupNotify=true

@@ -1,0 +1,14 @@
+# Termos de informática e marcas que não estão nos dicionários. Com 5 letras ou mais, também viram sugestão.
+# Terminado em "*": verbo em -ar, entra com as formas do dia a dia.
+windows linux ubuntu android iphone ipad whatsapp zap insta instagram facebook youtube google chrome firefox gmail
+outlook excel word powerpoint spotify netflix telegram discord tiktok twitter uber ifood pix nubank arduino raspberry
+bluetooth wifi usb exe apk app apps site sites link links login logins backup backups download downloads upload uploads
+email emails online offline notebook notebooks desktop smartphone smartphones tablet tablets mouse software softwares
+hardware internet web blog blogs post posts print prints pixel pixels chip chips driver drivers firmware plugin plugins
+feedback deploy commit build branch merge push pull docker kubernetes github gitlab git python javascript typescript java
+json mysql postgres api apis url ip ips led llm gpt chatgpt claude gemini token tokens prompt prompts bug bugs bot bots
+dashboard layout layouts frontend backend startup startups marketing streaming podcast podcasts selfie selfies emoji
+emojis widget widgets script scripts cache cookie cookies cursor pendrive roteador hd ssd gpu cpu ram pdf
+resetar* deletar* printar* logar* deslogar* bugar* hackear* escanear* upar* clicar* postar* zipar* startar* setar*
+commitar* debugar* mutar* stalkear* flopar* trollar* tuitar* crashar* bootar* renderizar* reiniciar* atualizar* logar*
+linkar* baixar* travar* digitar* compilar* mapear* parsear* testar* implantar* sincronizar* minimizar* maximizar*

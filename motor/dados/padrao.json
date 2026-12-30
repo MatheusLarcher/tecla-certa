@@ -1,0 +1,23 @@
+{
+  "ligado": true,
+  "atalho": "Shift+F9",
+  "ia": false,
+  "ia_modo": "sozinha",
+  "ia_atalho": "F9",
+  "ia_chave": false,
+  "desligado_em": [
+    "org.kde.konsole", "org.kde.yakuake", "gnome-terminal*", "org.gnome.terminal", "org.gnome.ptyxis*", "org.gnome.console",
+    "xterm", "alacritty", "kitty", "foot", "tilix", "terminator", "xfce4-terminal", "*wezterm*", "*ghostty*", "*warp*",
+    "windowsterminal", "cmd", "powershell", "pwsh", "conhost", "openconsole", "mintty", "putty",
+    "code", "code-*", "codium", "vscodium", "cursor", "windsurf", "zed", "dev.zed.zed", "jetbrains-*", "idea64", "pycharm64",
+    "webstorm64", "phpstorm64", "rider64", "clion64", "goland64", "rustrover64", "datagrip64", "studio64", "devenv",
+    "sublime_text", "org.kde.kdevelop", "org.gnome.builder", "*qtcreator*", "emacs", "gvim", "neovide", "notepad++", "eclipse",
+    "arduino*", "dbeaver", "ssms", "godot*",
+    "*keepass*", "bitwarden", "com.bitwarden.desktop", "1password", "org.gnome.world.secrets", "org.gnome.seahorse.application",
+    "org.kde.kwalletmanager*", "enpass", "proton pass", "nordpass", "lastpass",
+    "steam_app_*", "gamescope", "minecraft*", "javaw", "robloxplayerbeta",
+    "mstsc", "msrdc", "teamviewer*", "anydesk*", "rustdesk*", "*remmina*", "org.kde.krdc", "virtualboxvm", "vmware*", "vmconnect",
+    "excel",
+    "krunner", "org.kde.krunner", "plasmashell"
+  ]
+}

@@ -1,0 +1,43 @@
+[package]
+name = "tecla-certa-windows"
+description = "Corretor do Windows: ouve o teclado, mostra o balão ao lado do cursor e digita a correção"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "tecla-certa"
+path = "src/main.rs"
+
+[features]
+# Só age na janela com o título pedido, fecha sozinho e aceita o servidor falso. Nunca entra no pacote.
+teste = ["tecla-certa-ia/teste"]
+
+[dependencies]
+tecla-certa-motor = { path = "../motor" }
+
+[target.'cfg(windows)'.dependencies]
+serde_json = "1"
+tecla-certa-ia = { path = "../ia" }
+tokio = { version = "1", features = ["rt", "sync"] }
+windows = { version = "0.62", features = [
+    "ApplicationModel",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security_Credentials",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+servidor-falso = { path = "../servidor-falso" }

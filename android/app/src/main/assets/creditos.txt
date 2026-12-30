@@ -1,0 +1,20 @@
+Tecla Certa
+© 2026 LarcherTech. Licença GPL-3.0. O código está em github.com/MatheusLarcher/tecla-certa
+
+Teclado: HeliBoard 4.2
+Licença GPL-3.0, com partes em Apache-2.0 e CC BY-SA 4.0. Vem do OpenBoard e do teclado do Android (AOSP). O que mudamos: o corretor, a IA, o nome, o ícone e a saída da coleta de gestos e dos contatos. github.com/HeliBorg/HeliBoard
+
+Dicionário: VERO 3.2
+© 2006-2013 Raimundo Santos Moura. Licenças LGPLv3 e MPL. Diz quais palavras existem. github.com/LibreOffice/dictionaries
+
+Dicionário: FrequencyWords 2018
+De Hermit Dave, a partir de legendas do OpenSubtitles. Licença CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). Diz quais palavras são comuns. As duas listas foram juntadas num arquivo só. github.com/hermitdave/FrequencyWords
+
+Dicionários dos outros idiomas
+Do teclado do Android (AOSP). Licença Apache-2.0.
+
+Bibliotecas do Android
+AndroidX e Compose, do Google, e Kotlin, da JetBrains. Licença Apache-2.0.
+
+Bibliotecas do motor de correção
+A lista vem a seguir e, depois dela, o texto de cada licença.

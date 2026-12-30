@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- O desenho de configuracoes/ui/tecla-certa.svg, dentro da área que nenhum formato de ícone corta -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="20.4" android:translateY="18.3" android:scaleX="1.05" android:scaleY="1.05">
+        <path android:fillColor="#fbfcfe"
+            android:pathData="M18,8h28a9,9 0 0 1 9,9v24a9,9 0 0 1 -9,9h-28a9,9 0 0 1 -9,-9v-24a9,9 0 0 1 9,-9z"/>
+        <path android:strokeColor="#1b2a4a" android:strokeWidth="4" android:strokeLineCap="round"
+            android:pathData="M22.5,19.5c2.6,-3.6 5.4,-3.4 9,-1.4s6.8,2.2 9.5,-1.4"/>
+        <path android:strokeColor="#1b2a4a" android:strokeWidth="4.6" android:strokeLineCap="round"
+            android:pathData="M39.5,27.5v14.5M39.5,34.5a7.6,7.6 0 1 1 -15.2,0a7.6,7.6 0 0 1 15.2,0z"/>
+        <path android:strokeColor="#f0938b" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M24,54l5,3.2L40,52"/>
+    </group>
+</vector>

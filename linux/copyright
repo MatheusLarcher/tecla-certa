@@ -1,0 +1,21 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Tecla Certa
+Source: https://github.com/MatheusLarcher/tecla-certa
+
+Files: *
+Copyright: 2026 LarcherTech
+License: GPL-3.0-only
+ O texto completo está em /usr/share/common-licenses/GPL-3.
+
+Files: usr/lib/tecla-certa/libtecla_certa.so
+Copyright: 2026 LarcherTech, e os autores dos dicionários citados em dicionario.md
+License: GPL-3.0-only
+Comment: Leva dentro o dicionário feito do VERO (LGPL-3 ou MPL) e do FrequencyWords (CC BY-SA 4.0). Fontes, autores e
+ licenças estão em /usr/share/doc/tecla-certa/dicionario.md.
+
+Files: usr/lib/tecla-certa/tecla-certa-ia usr/lib/tecla-certa/tecla-certa-configuracoes
+Copyright: 2026 LarcherTech, e os autores das bibliotecas citadas em bibliotecas.txt.gz
+License: GPL-3.0-only
+Comment: Levam dentro bibliotecas de outros autores, com licenças compatíveis com a GPL-3. Uma delas é o Slint, da
+ SixtyFPS GmbH, usado aqui sob a GPL-3.0-only. Nomes, endereços e licenças estão em
+ /usr/share/doc/tecla-certa/bibliotecas.txt.gz.

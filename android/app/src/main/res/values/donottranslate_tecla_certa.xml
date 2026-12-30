@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- O que o Tecla Certa acrescenta ao HeliBoard. Só em português: o corretor é de português do Brasil. -->
+<resources>
+    <!-- Na barra de sugestões: uma linha -->
+    <string name="ia">Corrigir com a IA</string>
+    <string name="tc_desfazer">Desfazer</string>
+    <string name="tc_ver">Ver</string>
+    <string name="tc_ensinou">“%s” não será mais trocada</string>
+    <string name="tc_ia_trocou">IA: %s</string>
+    <string name="tc_ia_lendo">IA: lendo a frase…</string>
+    <string name="tc_ia_nada">IA: nada para corrigir</string>
+    <string name="tc_ia_desfeita">IA: troca desfeita</string>
+    <string name="tc_ia_selecao">IA: selecione um trecho menor, dentro da linha</string>
+    <string name="tc_ia_campo">A IA não trabalha neste campo</string>
+    <string name="tc_falha_sem_chave">IA parada: falta a chave</string>
+    <string name="tc_falha_chave">IA parada: a chave não foi aceita</string>
+    <string name="tc_falha_workspace">IA parada: a chave não serve</string>
+    <string name="tc_falha_credito">IA parada: conta sem crédito</string>
+    <string name="tc_falha_limite">IA parada: limite de uso da conta</string>
+    <string name="tc_falha_demora">A IA demorou para responder</string>
+    <string name="tc_falha_rede">IA sem internet</string>
+    <string name="tc_falha_recusa">A IA não corrigiu esta frase</string>
+    <string name="tc_falha_servico">Serviço da IA com problema</string>
+
+    <!-- Nas configurações: o que houve e o que fazer -->
+    <string name="tc_falha_sem_chave_explica">Falta gravar a chave da Anthropic para a IA funcionar.</string>
+    <string name="tc_falha_chave_explica">A Anthropic não aceitou a chave: ela está errada, venceu ou foi apagada. Crie outra e grave no lugar dela.</string>
+    <string name="tc_falha_workspace_explica">Esta chave vale para a organização inteira, e a IA precisa de uma chave de workspace. Crie outra e escolha um workspace no campo “Scope”.</string>
+    <string name="tc_falha_credito_explica">A conta da Anthropic está sem crédito. Ponha crédito em platform.claude.com e tente de novo.</string>
+    <string name="tc_falha_limite_explica">A conta da Anthropic chegou ao limite de uso. Espere um pouco e tente de novo.</string>
+    <string name="tc_falha_demora_explica">A Anthropic demorou mais de 4 segundos para responder. Tente de novo.</string>
+    <string name="tc_falha_rede_explica">Não deu para falar com a Anthropic. Confira a internet e tente de novo.</string>
+    <string name="tc_falha_recusa_explica">A IA não corrigiu a última frase. O texto ficou como estava.</string>
+    <string name="tc_falha_servico_explica">O serviço da Anthropic está com problema. Tente de novo mais tarde.</string>
+
+    <!-- Configurações: IA -->
+    <string name="tc_ia">IA</string>
+    <string name="tc_ia_ligada">Ligada</string>
+    <string name="tc_ia_desligada">Desligada</string>
+    <string name="tc_ia_ligar">Corrigir também com a IA</string>
+    <string name="tc_ia_ligar_ajuda">Lê a frase inteira e acerta o que o dicionário não vê. Precisa de internet e de uma chave sua.</string>
+    <string name="tc_ia_android_antigo">Precisa do Android 6 ou mais novo, para guardar a sua chave com segurança.</string>
+    <string name="tc_ia_modo">Quando ela corrige</string>
+    <string name="tc_ia_modo_sozinha">Sozinha, o que é erro</string>
+    <string name="tc_ia_modo_sugere">Só sugere</string>
+    <string name="tc_ia_modo_botao">Só quando eu tocar no botão</string>
+
+    <string name="tc_aviso">Antes de ligar a IA</string>
+    <string name="tc_aviso_o_que">O que sai do celular</string>
+    <string name="tc_aviso_o_que_texto">Quase tudo o que você digita com este teclado, frase por frase, em todos os apps. Ficam de fora os apps em que você parou o corretor, campo de senha e aba anônima.</string>
+    <string name="tc_aviso_para_onde">Para onde vai</string>
+    <string name="tc_aviso_para_onde_texto">Direto deste celular para a Anthropic, a empresa da IA, com a sua chave. Quem faz o Tecla Certa não recebe nada.</string>
+    <string name="tc_aviso_quando">Quando</string>
+    <string name="tc_aviso_quando_texto">Quando você para de digitar por um instante, ou a cada 6 palavras. Se você escolher “Só quando eu tocar no botão”, só quando você tocar.</string>
+    <string name="tc_aviso_escondido">O que fica escondido</string>
+    <string name="tc_aviso_escondido_texto">E-mail, link e número com 4 algarismos ou mais saem trocados por x e 0. Nome, endereço e assunto da conversa não dá para esconder.</string>
+    <string name="tc_aviso_guarda">O que a Anthropic guarda</string>
+    <string name="tc_aviso_guarda_texto">Ela apaga o que recebe em até 30 dias, com exceções, e não treina a IA com isso sem a sua permissão.</string>
+    <string name="tc_aviso_desligar">Como desligar</string>
+    <string name="tc_aviso_desligar_texto">Nesta tela, quando quiser. Enquanto a IA estiver ligada, o botão dela aparece na barra de sugestões.</string>
+    <string name="tc_aviso_aceita">Aceitar e ligar a IA</string>
+    <string name="tc_aviso_recusa">Deixar desligada</string>
+
+    <string name="tc_chave">Chave da Anthropic</string>
+    <string name="tc_chave_falta">Falta gravar. Toque para colar a sua.</string>
+    <string name="tc_chave_gravada">Gravada. Toque para testar, trocar ou apagar.</string>
+    <string name="tc_chave_gravada_onde">Há uma chave gravada neste celular, cifrada. Ela não entra na cópia de segurança.</string>
+    <string name="tc_chave_cole">Cole a chave aqui</string>
+    <string name="tc_chave_cole_outra">Cole outra para trocar</string>
+    <string name="tc_chave_grava">Gravar e testar</string>
+    <string name="tc_chave_testa">Testar</string>
+    <string name="tc_chave_apaga">Apagar</string>
+    <string name="tc_chave_apaga_mesmo">Apagar mesmo</string>
+    <string name="tc_chave_testando">Testando a chave…</string>
+    <string name="tc_chave_funciona">A chave funciona.</string>
+    <string name="tc_chave_apagada">Chave apagada.</string>
+    <string name="tc_chave_nao_apagou">Não deu para apagar a chave. Tente de novo.</string>
+    <string name="tc_chave_nao_gravou">O cofre do Android não gravou a chave. Tente de novo.</string>
+    <string name="tc_chave_estranha">Isto não parece uma chave da Anthropic. Copie a chave inteira e cole de novo.</string>
+    <string name="tc_como_criar">Como criar uma chave</string>
+    <string name="tc_como_criar_1">1. Entre em platform.claude.com e ponha crédito na conta. Quem escreve mil palavras por dia gasta perto de US$ 0,35 por mês.</string>
+    <string name="tc_como_criar_2">2. Crie uma chave e escolha um workspace em “Scope”. A chave da organização inteira não funciona aqui.</string>
+    <string name="tc_como_criar_3">3. Copie a chave e cole em “Chave da Anthropic”, aqui em cima. Se ela vencer, a IA para, o corretor continua, e é só repetir estes passos.</string>
+    <string name="tc_passo_a_passo">Abrir o passo a passo da Anthropic</string>
+
+    <!-- Sobre -->
+    <string name="tc_slogan">Teclado com corretor de português do Brasil, grátis e de código aberto</string>
+    <string name="tc_heliboard">Feito a partir do HeliBoard</string>
+    <string name="tc_heliboard_ajuda">O teclado é o do HeliBoard, com a nossa correção. Obrigado a quem o faz.</string>
+    <string name="tc_creditos">Créditos e licenças</string>
+    <string name="tc_creditos_ajuda">De quem são o teclado, o dicionário e as bibliotecas</string>
+
+    <!-- Configurações: corretor -->
+    <string name="tc_palavras">Palavras ensinadas</string>
+    <string name="tc_palavras_nenhuma">Nenhuma palavra ensinada ainda.</string>
+    <plurals name="tc_palavras_quantas">
+        <item quantity="one">%d palavra que o corretor não troca</item>
+        <item quantity="other">%d palavras que o corretor não troca</item>
+    </plurals>
+    <string name="tc_palavras_ajuda">Quando o corretor trocar uma palavra que estava certa, toque em apagar logo depois: ele desfaz e aprende.</string>
+    <string name="tc_parados">Apps onde o corretor fica parado</string>
+    <string name="tc_parados_nenhum">Nenhum. O corretor trabalha em todos.</string>
+    <plurals name="tc_parados_quantos">
+        <item quantity="one">Parado em %d app</item>
+        <item quantity="other">Parado em %d apps</item>
+    </plurals>
+    <string name="tc_parados_ajuda">Nos apps marcados, o corretor não troca nada e a IA não lê o que você digita.</string>
+</resources>

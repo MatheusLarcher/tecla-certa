@@ -1,0 +1,15 @@
+[package]
+name = "tecla-certa-configuracoes"
+description = "Janela de configurações, a mesma no Linux e no Windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = "1"
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
+tecla-certa-motor = { path = "../motor" }
+
+[build-dependencies]
+slint-build = "1.19.1"

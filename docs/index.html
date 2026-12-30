@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tecla Certa: corretor de português para Linux, Windows e Android</title>
+<meta name="description" content="Corrige o português enquanto você digita, nos programas que você já usa. Grátis, de código aberto e sem internet.">
+<link rel="canonical" href="https://matheuslarcher.github.io/tecla-certa/">
+<meta property="og:title" content="Tecla Certa">
+<meta property="og:description" content="Corretor de português do Brasil para Linux, Windows e Android. Grátis e de código aberto.">
+<meta property="og:image" content="https://matheuslarcher.github.io/tecla-certa/imagens/compartilhar.png">
+<meta property="og:url" content="https://matheuslarcher.github.io/tecla-certa/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fbfcfe" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14231d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="imagens/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="imagens/icone-180.png">
+<link rel="preload" href="fontes/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fontes/playwrite-br.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<a class="pula" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="parte">
+  <div><a class="marca" href="./" translate="no"><img src="imagens/icone.svg" alt="" width="56" height="56">Tecla Certa</a></div>
+  <div>
+    <nav aria-label="Principal">
+      <a href="#como">Como corrige</a>
+      <a href="#le">O que ele lê</a>
+      <a href="#onde">Onde funciona</a>
+      <a href="#instalar">Instalar</a>
+      <a href="https://github.com/MatheusLarcher/tecla-certa">Código</a>
+    </nav>
+    <h1 id="conteudo"><span class="palavra" style="--vez:.5s"><ins>Você</ins><del aria-hidden="true">Voce</del></span> escreve <span class="palavra" style="--vez:1.3s"><ins>depressa.</ins><del aria-hidden="true">depresa.</del></span> <span class="junto">Ele corrige no caminho.</span></h1>
+    <p class="abre">O Tecla Certa é um corretor de português do Brasil. No computador, ele conserta o que você digita nos programas que você já usa. No Android, é o próprio teclado. É grátis, tem o código aberto e funciona sem internet.</p>
+    <ul class="linhas sistemas">
+      <li><b>Linux</b> <span>Para KDE. Deve abrir do Ubuntu 22.04 em diante</span> <a class="botao" href="https://github.com/MatheusLarcher/tecla-certa/releases/latest">Baixar o .deb</a></li>
+      <li><b>Android</b> <span>Do Android 5 em diante. Na Play Store, em teste</span> <a class="botao" href="https://github.com/MatheusLarcher/tecla-certa/releases/latest">Baixar o APK</a></li>
+      <li><b>Windows</b> <span>Windows 10 e 11, pela Microsoft Store</span> <span class="espera">Ainda não saiu</span></li>
+    </ul>
+  </div>
+</header>
+
+<main>
+<section class="parte" id="como">
+  <h2>Como ele corrige</h2>
+  <div>
+    <dl class="linhas teclas">
+      <div><dt><kbd>Espaço</kbd></dt><dd>Troca a palavra errada quando tem certeza: “celualr” vira “celular”, “nao” vira “não”.</dd></div>
+      <div><dt><kbd aria-label="Seta para baixo">↓</kbd></dt><dd>Na dúvida, ele mostra as opções ao lado da palavra. Você escolhe com a seta e confirma com Enter, ou aperta Esc para deixar como está.</dd></div>
+      <div><dt><kbd>Backspace</kbd></dt><dd>Logo depois da troca, desfaz. Ele aprende a palavra e não mexe mais nela.</dd></div>
+      <div><dt><kbd>Shift + F9</kbd></dt><dd>Pausa e volta. Você também escolhe em quais programas ele fica parado. Terminais, editores de código e gerenciadores de senha já vêm nessa lista.</dd></div>
+    </dl>
+    <p>Nome próprio, gíria de conversa (vc, blz) e risada (kkkk) ficam como você escreveu. No celular é igual: as opções aparecem em cima das teclas, e apagar logo depois da troca desfaz.</p>
+    <div class="fotos">
+      <figure><img src="imagens/linux.webp" alt="Um editor de texto no Linux com “Avisar a Marina: o celualr”. Embaixo da palavra, um balão oferece celular, célula e células." width="720" height="480" loading="lazy"><figcaption>No Linux, o balão ao lado da palavra</figcaption></figure>
+      <figure><img src="imagens/android.webp" alt="Uma conversa no Android com “o celualr” sendo digitado. Em cima das teclas, a opção celular está em destaque." width="720" height="720" loading="lazy"><figcaption>No Android, em cima das teclas</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="parte" id="ia">
+  <h2>A IA, se você quiser</h2>
+  <div>
+    <p class="frase">eu quero <span class="palavra"><ins>saber</ins><del aria-hidden="true">sabe</del></span> <span class="palavra"><ins>mas</ins><del aria-hidden="true">mais</del></span> não deu</p>
+    <p>Todas as palavras de “eu quero sabe mais não deu” existem, então o dicionário não vê erro nenhum. A IA lê a frase inteira e vê. Ela corrige sozinha enquanto você escreve, ou só quando você aperta <kbd>F9</kbd>.</p>
+    <p><strong>Ela vem desligada.</strong> Para usar, você cria uma chave na Anthropic, a empresa da IA, e paga direto a ela. Quem escreve mil palavras por dia gasta perto de US$&nbsp;0,35 por mês. Com a IA ligada, quase tudo o que você digita vai para a Anthropic. O programa avisa isso antes, e só liga se você aceitar.</p>
+  </div>
+</section>
+
+<section class="parte" id="le">
+  <h2>O que ele lê</h2>
+  <div>
+    <p>Para corrigir, ele precisa ler o que você digita. É justo querer saber o que acontece com isso:</p>
+    <ul class="linhas" style="margin-top:1.2rem">
+      <li><strong>Com a IA desligada, nada sai do aparelho.</strong> É assim que ele vem.</li>
+      <li><strong>Nada do que você digita vai para arquivo.</strong> Ficam guardadas as palavras que você ensina. No Android, também as palavras que você mais usa e, por 10&nbsp;minutos, o que você copia. As duas coisas podem ser desligadas.</li>
+      <li><strong>Em campo de senha ele não faz nada:</strong> não corrige, não sugere, não guarda e não envia.</li>
+      <li><strong>Quem publica o Tecla Certa não recebe nada,</strong> com a IA ligada ou desligada. Não há conta, anúncio nem medição de uso.</li>
+    </ul>
+    <p>Os detalhes estão na <a href="privacidade/">política de privacidade</a>. E o <a href="https://github.com/MatheusLarcher/tecla-certa">código é aberto</a>: qualquer pessoa pode conferir.</p>
+  </div>
+</section>
+
+<section class="parte" id="onde">
+  <h2>Onde funciona</h2>
+  <div>
+    <p>Esta é a primeira versão. Veja se o seu caso já foi testado.</p>
+    <div class="bloco" style="margin-top:1.6rem">
+      <h3>Linux</h3>
+      <ul class="linhas" style="margin-top:.8rem">
+        <li><strong>Testado:</strong> Kubuntu 26.04 com KDE, no Kate, no Chrome e em programas GTK, Qt e Electron.</li>
+        <li><strong>Não testado:</strong> GNOME, Firefox e programas X11. No GNOME ele não sabe qual programa está na frente, então a lista de programas em que fica parado não vale, e o F9 só corrige logo depois da última tecla. No Firefox, há relato de que a barra de endereço deixa de completar quando o IBus está ligado.</li>
+        <li><strong>Pela metade:</strong> no LibreOffice Writer ele mostra a sugestão, mas não troca.</li>
+        <li><strong>Bom saber:</strong> ele trabalha pelo IBus, o método de entrada do Linux. Se um programa trava por um instante enquanto você digita, o IBus pode entregar o Enter depois das letras seguintes, com ou sem o Tecla Certa.</li>
+      </ul>
+    </div>
+    <div class="bloco">
+      <h3>Windows</h3>
+      <ul class="linhas" style="margin-top:.8rem">
+        <li><strong>Testado:</strong> Windows 11, no Chrome e no Bloco de Notas.</li>
+        <li><strong>Não testado:</strong> Word e Windows 10.</li>
+        <li><strong>Não funciona</strong> em programa aberto como administrador: o Windows não deixa.</li>
+      </ul>
+    </div>
+    <div class="bloco">
+      <h3>Android</h3>
+      <ul class="linhas" style="margin-top:.8rem">
+        <li><strong>Testado:</strong> Android 16, no emulador.</li>
+        <li><strong>Não testado:</strong> tablet, versões anteriores e leitor de tela.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="parte" id="instalar">
+  <h2>Instalar e desinstalar</h2>
+  <div>
+    <div class="bloco">
+      <h3>Linux</h3>
+      <ol class="passos">
+        <li>Baixe o arquivo <code>.deb</code> na <a href="https://github.com/MatheusLarcher/tecla-certa/releases/latest">página de downloads</a>.</li>
+        <li>No terminal, na pasta dele: <code translate="no">sudo apt install ./tecla-certa_0.1.0_amd64.deb</code></li>
+        <li>Abra o Tecla Certa no menu de programas e clique em “Ativar o corretor”.</li>
+      </ol>
+      <p><strong>Para desinstalar:</strong> <code translate="no">sudo apt remove tecla-certa</code>. O teclado volta a ser como era. Se você gravou uma chave da IA, apague antes, na aba IA. Suas palavras e ajustes ficam em <code translate="no">~/.config/tecla-certa</code> e <code translate="no">~/.local/share/tecla-certa</code>: apague as duas pastas se não quiser guardar.</p>
+    </div>
+    <div class="bloco">
+      <h3>Android</h3>
+      <ol class="passos">
+        <li>Baixe o APK na <a href="https://github.com/MatheusLarcher/tecla-certa/releases/latest">página de downloads</a> e abra. O Android pergunta se o navegador pode instalar apps: aceite.</li>
+        <li>Abra o Tecla Certa e siga os passos para ativar o teclado e passar a usá-lo.</li>
+      </ol>
+      <p>O Android avisa que um teclado pode ler tudo o que você digita. Ele mostra esse aviso para qualquer teclado. O que este faz com o texto está em <a href="#le">O que ele lê</a>.</p>
+      <p><strong>Para desinstalar:</strong> como qualquer app. Palavras, ajustes e chave vão embora juntos.</p>
+    </div>
+    <div class="bloco">
+      <h3>Windows</h3>
+      <p>Vai sair pela Microsoft Store.</p>
+      <p><strong>Para desinstalar:</strong> em Configurações, Aplicativos. Se você gravou uma chave da IA, apague antes, na aba IA do Tecla Certa.</p>
+    </div>
+  </div>
+</section>
+
+<section class="parte" id="creditos">
+  <h2>Licença e créditos</h2>
+  <div>
+    <p>O Tecla Certa é software livre, com licença <a href="https://github.com/MatheusLarcher/tecla-certa/blob/main/LICENSE">GPL-3.0</a>. Ele existe por causa destes trabalhos:</p>
+    <ul class="linhas" style="margin-top:1.2rem">
+      <li><a href="https://github.com/LibreOffice/dictionaries/tree/master/pt_BR">VERO</a>, o dicionário do LibreOffice, © 2006-2013 Raimundo Santos Moura (LGPLv3 e MPL)</li>
+      <li><a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a>, a contagem de palavras de Hermit Dave (CC BY-SA 4.0)</li>
+      <li><a href="https://github.com/HeliBorg/HeliBoard">HeliBoard</a>, o teclado que deu origem ao do Android (GPL-3.0, com partes em Apache-2.0 e CC BY-SA 4.0)</li>
+    </ul>
+    <p>As bibliotecas e as letras desta página estão na <a href="https://github.com/MatheusLarcher/tecla-certa/blob/main/CREDITOS.md">lista completa</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer class="parte">
+  <p class="fraco">LarcherTech</p>
+  <div>
+    <p>Achou um erro ou quer sugerir algo? <a href="https://github.com/MatheusLarcher/tecla-certa/issues">Conte no GitHub</a> ou escreva para <a href="mailto:matheuslarcher20@gmail.com">matheuslarcher20@gmail.com</a>.</p>
+    <p><a href="privacidade/">Política de privacidade</a></p>
+  </div>
+</footer>
+</body>
+</html>

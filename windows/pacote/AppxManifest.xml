@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O pacote do Windows. O monta.ps1 troca Name, Publisher, Version e PublisherDisplayName pelos valores de verdade. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+  <Identity Name="LarcherTech.TeclaCerta" Publisher="CN=LarcherTech" Version="1.0.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Tecla Certa</DisplayName>
+    <PublisherDisplayName>LarcherTech</PublisherDisplayName>
+    <Logo>imagens\loja.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="pt-BR" />
+  </Resources>
+  <Applications>
+    <!-- O menu Iniciar abre as configurações. O corretor abre junto com o Windows, depois que a pessoa liga. -->
+    <Application Id="TeclaCerta" Executable="tecla-certa-configuracoes.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Tecla Certa" Description="Corretor de português do Brasil para qualquer programa"
+        BackgroundColor="transparent" Square150x150Logo="imagens\bloco.png" Square44x44Logo="imagens\icone.png" />
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="tecla-certa.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="TeclaCerta" Enabled="false" DisplayName="Tecla Certa" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
