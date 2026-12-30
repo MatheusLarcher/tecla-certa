@@ -16,7 +16,7 @@ android {
         minSdk = 21
         targetSdk = 37
         // continua a numeração do HeliBoard: até 4005 a atualização roda as migrações antigas dele
-        versionCode = 4201
+        versionCode = 4202
         versionName = "0.1.0"
         ndk {
             abiFilters.clear()

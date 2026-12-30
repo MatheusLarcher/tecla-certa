@@ -9,6 +9,7 @@ object Links {
     const val GITHUB = "https://github.com/MatheusLarcher/tecla-certa"
     const val HELIBOARD = "https://github.com/HeliBorg/HeliBoard"
     const val LICENSE = "$GITHUB/blob/main/LICENSE"
+    const val PRIVACIDADE = "https://matheuslarcher.github.io/tecla-certa/privacidade/"
     const val WIKI_URL = "$HELIBOARD/wiki"
     const val LAYOUT_WIKI_URL = "$WIKI_URL/2.-Layouts"
     const val CUSTOM_LAYOUTS = "$HELIBOARD/discussions/categories/custom-layout"

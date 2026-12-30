@@ -88,6 +88,8 @@
     <string name="tc_slogan">Teclado com corretor de português do Brasil, grátis e de código aberto</string>
     <string name="tc_heliboard">Feito a partir do HeliBoard</string>
     <string name="tc_heliboard_ajuda">O teclado é o do HeliBoard, com a nossa correção. Obrigado a quem o faz.</string>
+    <string name="tc_politica">Política de privacidade</string>
+    <string name="tc_politica_ajuda">O que o teclado lê, o que guarda e para onde vai</string>
     <string name="tc_creditos">Créditos e licenças</string>
     <string name="tc_creditos_ajuda">De quem são o teclado, o dicionário e as bibliotecas</string>
 

@@ -52,6 +52,7 @@ import androidx.core.content.edit
 import androidx.core.graphics.drawable.toBitmap
 import helium314.keyboard.latin.AppsManager
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.utils.DeleteButton
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
@@ -70,6 +71,7 @@ const val PALAVRAS_ENSINADAS = "tecla_certa_palavras"
 private const val CHAVE_DA_IA = "tecla_certa_ia_chave"
 private const val COMO_CRIAR = "tecla_certa_ia_como_criar"
 const val CREDITOS = "tecla_certa_creditos"
+const val POLITICA = "tecla_certa_politica"
 private const val PASSO_A_PASSO = "https://platform.claude.com/docs/en/get-api-key"
 
 @Composable
@@ -166,6 +168,17 @@ fun createCorretorSettings(context: Context) = listOf(
     },
 )
 
+/** A Play Store pede este endereço também dentro do app. */
+fun createPolitica(context: Context) = Setting(context, POLITICA, R.string.tc_politica, R.string.tc_politica_ajuda) { setting ->
+    val navegador = LocalUriHandler.current
+    Preference(
+        name = setting.title,
+        description = setting.description,
+        onClick = { runCatching { navegador.openUri(Links.PRIVACIDADE) } },
+        icon = R.drawable.ic_settings_about_license
+    )
+}
+
 /** Os dicionários e as bibliotecas pedem que o crédito e a licença vão junto do programa. */
 fun createCreditos(context: Context) = Setting(context, CREDITOS, R.string.tc_creditos, R.string.tc_creditos_ajuda) { setting ->
     var aberto by rememberSaveable { mutableStateOf(false) }
@@ -203,6 +216,7 @@ private fun Ajuda(@StringRes texto: Int) =
 /** O que passa a sair do aparelho. A IA só liga por este botão. */
 @Composable
 private fun AvisoDaIa(fecha: () -> Unit) {
+    val navegador = LocalUriHandler.current
     val prefs = LocalContext.current.prefs()
     ThreeButtonAlertDialog(
         onDismissRequest = fecha,
@@ -229,6 +243,7 @@ private fun AvisoDaIa(fecha: () -> Unit) {
                         Text(stringResource(texto))
                     }
                 }
+                TextButton({ runCatching { navegador.openUri(Links.PRIVACIDADE) } }) { Text(stringResource(R.string.tc_politica)) }
             }
         }
     )
