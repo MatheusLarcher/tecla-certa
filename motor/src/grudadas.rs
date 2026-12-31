@@ -4,9 +4,12 @@ use crate::{INGLES, PESO_DO_ERRO, Parecida, sem_acento};
 use fst::raw::{Fst, Node, Output};
 
 /// Logaritmo do total de palavras contadas nas legendas.
-const TOTAL: f64 = 19.87;
+pub const TOTAL: f64 = 19.87;
 /// Custo de cada espaço que faltou. Alto, para não partir palavra que já está certa: "parada" em "para da".
 const FALTA_ESPACO: f64 = 0.4;
+/// Teclas logo acima da barra: o dedo que ia no espaço pega uma delas. "minhabluz" é "minha luz".
+/// As da ponta custam mais, porque o dedo raramente cai nelas.
+const ACIMA_DO_ESPACO: &[(char, f64)] = &[('v', 0.7), ('b', 0.7), ('n', 0.7), ('c', 1.1), ('m', 1.1)];
 /// O que a separação ganha por explicar todas as letras, na disputa com as palavras parecidas: "vaiser" não é "vai".
 const EXPLICA_TUDO: f64 = 4.5;
 /// Em palavra de até 5 letras a separação casa por acaso ("noso", "nos o") e ganha menos.
@@ -48,7 +51,8 @@ const CURTAS: &[&str] = &[
     "até", "mês",
 ];
 
-pub fn separa(dicionario: &Fst<&'static [u8]>, digitada: &str) -> Vec<Parecida> {
+/// `peso`: o de uma palavra, dados o dela sozinha e a que vem antes, vazia no começo.
+pub fn separa(dicionario: &Fst<&'static [u8]>, digitada: &str, peso: impl Fn(&str, f64, &str) -> f64) -> Vec<Parecida> {
     let letras: Vec<char> = digitada.chars().collect();
     let n = letras.len();
     let mut ate: Vec<Vec<Parecida>> = vec![Vec::new(); n + 1];
@@ -62,24 +66,34 @@ pub fn separa(dicionario: &Fst<&'static [u8]>, digitada: &str) -> Vec<Parecida> 
         // Do mesmo tamanho só muda o acento: fica a mais provável.
         pedacos.sort_by(|a, b| (a.0.chars().count(), b.1).partial_cmp(&(b.0.chars().count(), a.1)).unwrap());
         pedacos.dedup_by_key(|p| p.0.chars().count());
-        for (palavra, pontos) in pedacos {
+        for (palavra, sozinha) in pedacos {
             let fim = inicio + palavra.chars().count();
+            let escorregou = ACIMA_DO_ESPACO.iter().find(|(tecla, _)| fim + 1 < n && *tecla == letras[fim]);
             if inicio == 0 && fim == n {
                 continue; // a palavra inteira não é separação
             }
             for antes in ate[inicio].clone() {
-                if antes.palavra.rsplit(' ').next() == Some(&palavra) {
+                let ultima = antes.palavra.rsplit(' ').next().unwrap_or_default();
+                if ultima == palavra {
                     continue; // "hahahaha"
                 }
+                let pontos = peso(&palavra, sozinha, ultima);
                 let (texto, espaco) = if inicio == 0 {
                     (palavra.clone(), 0.0)
                 } else {
                     (format!("{} {palavra}", antes.palavra), PESO_DO_ERRO * FALTA_ESPACO)
                 };
-                ate[fim].push(Parecida { palavra: texto, peso: 0.0, pontos: antes.pontos + pontos - TOTAL - espaco });
+                let junta = Parecida { palavra: texto, peso: 0.0, pontos: antes.pontos + pontos - TOTAL - espaco };
+                if let Some((_, custo)) = escorregou {
+                    let pontos = junta.pontos - PESO_DO_ERRO * (custo - FALTA_ESPACO);
+                    ate[fim + 1].push(Parecida { pontos, ..junta.clone() });
+                }
+                ate[fim].push(junta);
             }
-            ate[fim].sort_by(|a, b| b.pontos.total_cmp(&a.pontos));
-            ate[fim].truncate(MELHORES);
+            for ate in &mut ate[fim..=(fim + usize::from(escorregou.is_some()))] {
+                ate.sort_by(|a, b| b.pontos.total_cmp(&a.pontos));
+                ate.truncate(MELHORES);
+            }
         }
     }
     let mut inteiras = ate.swap_remove(n);

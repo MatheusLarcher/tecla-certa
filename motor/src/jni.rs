@@ -25,12 +25,21 @@ fn le<T>(faz: impl FnOnce(&Motor) -> T) -> T {
     faz(&motor().read().expect("motor inteiro"))
 }
 
-/// `dicionario` é o `palavras.fst`; `arquivo` guarda as palavras ensinadas. Da segunda vez em diante não faz nada.
+/// `dicionario` é o `palavras.fst` e `pares`, o `pares.fst`; `arquivo` guarda as palavras ensinadas. Da segunda vez em diante não faz nada.
 #[jni_mangle("com.larchertech.teclacerta.Motor")]
-pub extern "system" fn abre<'a>(env: EnvUnowned<'a>, _: JClass<'a>, dicionario: JByteArray<'a>, arquivo: JString<'a>) {
+pub extern "system" fn abre<'a>(
+    env: EnvUnowned<'a>,
+    _: JClass<'a>,
+    dicionario: JByteArray<'a>,
+    pares: JByteArray<'a>,
+    arquivo: JString<'a>,
+) {
     responde(env, |env| {
-        let (dicionario, arquivo) = (env.convert_byte_array(&dicionario)?, arquivo.try_to_string(env)?);
-        MOTOR.get_or_init(|| RwLock::new(Motor::com_dicionario(dicionario.leak(), Some(Path::new(&arquivo)))));
+        let (dicionario, pares) = (env.convert_byte_array(&dicionario)?, env.convert_byte_array(&pares)?);
+        let arquivo = arquivo.try_to_string(env)?;
+        MOTOR.get_or_init(|| {
+            RwLock::new(Motor::com_dicionario(dicionario.leak(), pares.leak(), Some(Path::new(&arquivo))))
+        });
         Ok(())
     })
 }

@@ -7,6 +7,12 @@ python3 -I ferramentas/gerar_lexico.py <pasta das fontes> motor/dados/termos.txt
 cargo run --release -p monta-dicionario -- lista.tsv motor/dados/palavras.fst
 ```
 
+`pares.fst` diz quantas vezes uma palavra vem depois da outra, e é o que faz "te ano" virar "te amo". Ele sai das [legendas em português do Brasil do OPUS](https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/pt_br.txt.gz) (2,1 GB) em menos de 1 minuto:
+
+```
+zcat pt_br.txt.gz | cargo run --release -p monta-dicionario -- pares motor/dados/palavras.fst motor/dados/pares.fst
+```
+
 No Android, o motor também corrige, mas quem completa a palavra é o teclado, com `android/app/src/main/assets/dicts/main_pt-BR.dict`. Ele sai da mesma lista, só com as palavras comuns, pelo [dicttool](https://github.com/remi0s/aosp-dictionary-tools):
 
 ```

@@ -53,6 +53,31 @@ fn separa_palavras_grudadas() {
 }
 
 #[test]
+fn separa_quando_o_dedo_pega_a_tecla_de_cima_do_espaco() {
+    confere(&[
+        ("não tabdemorandobpra abrir", "não ta demorando pra abrir"),
+        ("isso vaibpesa onde", "isso vai pesa onde"),
+        ("eles veem minhabluz", "eles veem minha luz"),
+        ("ela vaicser o tecladonnovo", "ela vai ser o teclado novo"),
+    ]);
+}
+
+#[test]
+fn a_palavra_anterior_decide() {
+    confere(&[
+        ("tenho muita fone", "tenho muita fome"),
+        ("te ano", "te amo"),
+        ("vou compra pão", "vou comprar pão"),
+        ("ele esta aqui", "ele está aqui"),
+        ("quanto cista", "quanto custa"),
+        ("me liha", "me liga"),
+    ]);
+    // A mesma palavra, onde ela cabe.
+    let certas = ["o fone novo", "o ano que vem", "a compra chegou", "esta semana", "um bolão", "vou para casa"];
+    confere(&certas.map(|f| (f, f)));
+}
+
+#[test]
 fn nao_separa_erro_de_digitacao_nem_palavra_inteira() {
     let motor = Motor::abrir(None);
     let palavras = [

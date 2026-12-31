@@ -20,15 +20,15 @@ object Motor {
             Log.e("Motor", "o pacote não traz o motor para este aparelho")
             return
         }
-        val dicionario = contexto.assets.open("palavras.fst").use { it.readBytes() }
-        abre(dicionario, File(contexto.filesDir, ENSINADAS).path)
+        fun dados(nome: String) = contexto.assets.open(nome).use { it.readBytes() }
+        abre(dados("palavras.fst"), dados("pares.fst"), File(contexto.filesDir, ENSINADAS).path)
         pronto = true
     }
 
     /** Dentro da pasta do app, para a cópia de segurança em arquivo levar também. */
     const val ENSINADAS = "tecla_certa/palavras.txt"
 
-    @JvmStatic private external fun abre(dicionario: ByteArray, ensinadas: String)
+    @JvmStatic private external fun abre(dicionario: ByteArray, pares: ByteArray, ensinadas: String)
     @JvmStatic external fun avalia(antes: String, semOfensivas: Boolean): String
     @JvmStatic external fun ensina(palavra: String): Boolean
     @JvmStatic external fun esquece(palavra: String): Boolean

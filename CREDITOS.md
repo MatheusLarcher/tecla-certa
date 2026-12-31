@@ -8,6 +8,7 @@ O Tecla Certa é © 2026 LarcherTech, com licença [GPL-3.0](LICENSE). Ele exist
 |---|---|---|
 | [VERO 3.2](https://github.com/LibreOffice/dictionaries/tree/master/pt_BR), © 2006-2013 Raimundo Santos Moura | Quais palavras existem | LGPLv3 e MPL |
 | [FrequencyWords 2018](https://github.com/hermitdave/FrequencyWords), de Hermit Dave, a partir das legendas do [OpenSubtitles](https://www.opensubtitles.org/) | Quais palavras são comuns | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br) |
+| [OpenSubtitles 2018](https://opus.nlpl.eu/OpenSubtitles-v2018.php), do OPUS (Lison e Tiedemann, 2016), a partir do [OpenSubtitles](https://www.opensubtitles.org/) | Quantas vezes uma palavra vem depois da outra. Só as contagens entram, nunca as frases | |
 
 **O que mudou:** as formas de cada verbete do VERO foram geradas e juntadas às contagens da FrequencyWords num arquivo só. O passo a passo está em [`motor/dados/LEIA-ME.md`](motor/dados/LEIA-ME.md).
 

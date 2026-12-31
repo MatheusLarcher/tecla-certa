@@ -3,6 +3,7 @@
 pub mod ajustes;
 #[cfg(not(target_os = "android"))]
 mod c;
+mod contexto;
 mod ensinadas;
 mod grudadas;
 pub mod ia;
@@ -13,6 +14,8 @@ mod listas;
 
 pub use ensinadas::Ensinadas;
 
+use contexto::Contexto;
+
 use fst::raw::{Fst, Node, Output};
 use fst::{IntoStreamer, Streamer};
 use std::path::Path;
@@ -21,6 +24,9 @@ use std::path::Path;
 /// No Android ele vem do pacote: embutido, entraria uma vez em cada uma das quatro arquiteturas.
 #[cfg(not(target_os = "android"))]
 static DICIONARIO: &[u8] = include_bytes!("../dados/palavras.fst");
+/// Quantas vezes uma palavra vem depois da outra, nas mesmas legendas.
+#[cfg(not(target_os = "android"))]
+static PARES: &[u8] = include_bytes!("../dados/pares.fst");
 /// Marca somada ao valor do inglês comum que não existe em português.
 const INGLES: u64 = 1 << 40;
 
@@ -28,7 +34,16 @@ const INGLES: u64 = 1 << 40;
 const FOLGA: f64 = 1.5;
 /// A mesma, para a separação ganhar de uma palavra parecida.
 const FOLGA_PARA_SEPARAR: f64 = 2.0;
+/// A mesma, para trocar uma palavra que existe só porque ela não combina com a anterior: "te ano", "muita fone".
+const FOLGA_DO_CONTEXTO: f64 = 4.5;
+/// Se a palavra é pouco usada, não ter sido vista ali diz pouco: "um bolão".
+const FOLGA_DA_RARA: f64 = 7.5;
+/// Vezes nas legendas para a falta do par dizer alguma coisa.
+const USADA: u64 = 10_000;
+/// Se só muda o acento: "ele esta". Em "esta semana" a diferença não chega a isto.
+const FOLGA_DO_ACENTO: f64 = 3.0;
 const PESO_DO_ERRO: f64 = 4.5;
+const SEM_O_R: f64 = 0.4;
 const MAIOR_PALAVRA: usize = 30;
 /// Letras de várias palavras escritas sem espaço.
 const MENOR_GRUDADA: usize = 4;
@@ -60,6 +75,7 @@ pub struct Trecho {
 
 pub struct Motor {
     dicionario: Fst<&'static [u8]>,
+    contexto: Contexto,
     pub ensinadas: Ensinadas,
 }
 
@@ -67,13 +83,13 @@ impl Motor {
     /// `arquivo` guarda as palavras ensinadas, uma por linha. Sem ele, elas valem só até fechar.
     #[cfg(not(target_os = "android"))]
     pub fn abrir(arquivo: Option<&Path>) -> Motor {
-        Motor::com_dicionario(DICIONARIO, arquivo)
+        Motor::com_dicionario(DICIONARIO, PARES, arquivo)
     }
 
-    /// O mesmo, com o `palavras.fst` vindo de fora.
-    pub fn com_dicionario(dicionario: &'static [u8], arquivo: Option<&Path>) -> Motor {
+    /// O mesmo, com o `palavras.fst` e o `pares.fst` vindo de fora.
+    pub fn com_dicionario(dicionario: &'static [u8], pares: &'static [u8], arquivo: Option<&Path>) -> Motor {
         let dicionario = Fst::new(dicionario).expect("dicionário inteiro");
-        Motor { dicionario, ensinadas: Ensinadas::abrir(arquivo) }
+        Motor { dicionario, contexto: Contexto::novo(pares), ensinadas: Ensinadas::abrir(arquivo) }
     }
 
     /// Avalia a palavra que termina no cursor, dado o texto antes dele.
@@ -85,18 +101,25 @@ impl Motor {
         }
         let resto = &antes[..antes.len() - ficha.len()];
         let inicio = resto.chars().count();
+        let comeca = comeca_frase(resto);
+        let anterior = contexto::anterior(resto, comeca);
         Some(Trecho {
             inicio,
             fim: inicio + nucleo.chars().count(),
-            avaliacao: self.avaliar(nucleo, comeca_frase(resto)),
+            avaliacao: self.avaliar_depois_de(anterior.as_deref(), nucleo, comeca),
         })
     }
 
+    /// Sem saber o que veio antes.
     pub fn avaliar(&self, palavra: &str, inicio_de_frase: bool) -> Avaliacao {
+        self.avaliar_depois_de(None, palavra, inicio_de_frase)
+    }
+
+    fn avaliar_depois_de(&self, anterior: Option<&str>, palavra: &str, inicio_de_frase: bool) -> Avaliacao {
         if nao_mexe(palavra) {
             return Avaliacao { existe: true, ..Default::default() };
         }
-        let mut avaliacao = self.decide(&palavra.to_lowercase());
+        let mut avaliacao = self.decide(&palavra.to_lowercase(), anterior);
         if palavra.starts_with(char::is_uppercase) {
             avaliacao.troca = avaliacao.troca.as_deref().map(com_maiuscula);
             avaliacao.sugestoes = avaliacao.sugestoes.iter().map(|s| com_maiuscula(s)).collect();
@@ -109,7 +132,7 @@ impl Motor {
     }
 
     /// `p` em minúsculas.
-    fn decide(&self, p: &str) -> Avaliacao {
+    fn decide(&self, p: &str, anterior: Option<&str>) -> Avaliacao {
         if self.ensinadas.contem(p) || listas::GIRIAS.contains(&p) || listas::COLOQUIAIS.contains(&p) {
             return Avaliacao { existe: true, ..Default::default() };
         }
@@ -118,19 +141,31 @@ impl Motor {
             return Avaliacao { troca: Some(certa.clone()), sugestoes: vec![certa], ..Default::default() };
         }
         let letras = p.chars().count();
-        let mut achadas = if letras <= MAIOR_PALAVRA { self.parecidas(p) } else { Vec::new() };
+        let mut achadas = if letras <= MAIOR_PALAVRA { self.parecidas(p, anterior) } else { Vec::new() };
         let valor = self.dicionario.get(p).map(Output::value);
         if valor.is_none() && letras >= MENOR_GRUDADA {
-            achadas.extend(grudadas::separa(&self.dicionario, p));
+            achadas.extend(grudadas::separa(&self.dicionario, p, |palavra, peso, antes| {
+                self.peso_depois_de(if antes.is_empty() { anterior } else { Some(antes) }, palavra, peso)
+            }));
             achadas.sort_by(|a, b| b.pontos.total_cmp(&a.pontos));
             achadas.truncate(3);
         }
-        let peso = valor.and_then(peso_de);
+        let peso = valor.and_then(peso_de).map(|peso| self.peso_depois_de(anterior, p, peso));
         // Só falta o acento e a versão com acento é bem mais comum: troca mesmo que a digitada exista (maquina -> máquina).
         let acentuada = achadas.iter().find(|a| a.palavra != p && a.palavra.chars().map(sem_acento).eq(p.chars()));
         let troca = match acentuada {
             Some(a) if !listas::COM_E_SEM_ACENTO.contains(&p) && peso.is_none_or(|p| a.peso - p >= FOLGA) => Some(a),
-            _ if valor.is_some() || letras < 3 => None,
+            _ if valor.is_some() => anterior.and(peso).and_then(|peso| {
+                let outra = achadas.iter().find(|a| a.palavra != p)?;
+                let so_acento = outra.palavra.chars().map(sem_acento).eq(p.chars().map(sem_acento));
+                let folga = match valor {
+                    _ if so_acento => FOLGA_DO_ACENTO,
+                    Some(vezes) if vezes < USADA => FOLGA_DA_RARA,
+                    _ => FOLGA_DO_CONTEXTO,
+                };
+                (valor < Some(INGLES) && outra.pontos - peso >= folga).then_some(outra)
+            }),
+            _ if letras < 3 => None,
             _ => match &achadas[..] {
                 // Entre dois jeitos de separar, vale o mais provável: deixar grudado seria pior.
                 [separada, outras @ ..] if separada.palavra.contains(' ') => {
@@ -150,6 +185,10 @@ impl Motor {
         }
     }
 
+    fn peso_depois_de(&self, anterior: Option<&str>, palavra: &str, peso: f64) -> f64 {
+        anterior.map_or(peso, |anterior| self.contexto.peso(anterior, palavra, peso))
+    }
+
     fn comeca_comum(&self, p: &str) -> bool {
         let mut seguintes = self.dicionario.range().ge(p).into_stream();
         while let Some((palavra, valor)) = seguintes.next() {
@@ -163,10 +202,15 @@ impl Motor {
         false
     }
 
-    fn parecidas(&self, p: &str) -> Vec<Parecida> {
+    fn parecidas(&self, p: &str, anterior: Option<&str>) -> Vec<Parecida> {
         let mut busca = Busca::nova(&self.dicionario, p.chars().collect());
         busca.desce(self.dicionario.root(), Output::zero(), 0, '\0');
         let mut achadas = busca.achadas;
+        for a in &mut achadas {
+            let peso = self.peso_depois_de(anterior, &a.palavra, a.peso);
+            a.pontos += peso - a.peso;
+            a.peso = peso;
+        }
         achadas.sort_by(|a, b| b.pontos.total_cmp(&a.pontos));
         achadas.truncate(3);
         achadas
@@ -330,7 +374,9 @@ impl<'a> Busca<'a> {
             linha[j] = custo;
             menor = menor.min(custo);
         }
-        let custo = linha[n];
+        // "vou compra": na fala o r do infinitivo some.
+        let sem_o_r = c == 'r' && n >= 3 && "aeiê".contains(anterior) && andadas == n && acima[n] == 0.0;
+        let custo = if sem_o_r { linha[n].min(acima[n] + SEM_O_R) } else { linha[n] };
         self.palavra.push(c);
         if no.is_final()
             && custo <= self.teto

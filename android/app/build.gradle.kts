@@ -16,8 +16,8 @@ android {
         minSdk = 21
         targetSdk = 37
         // continua a numeração do HeliBoard: até 4005 a atualização roda as migrações antigas dele
-        versionCode = 4205
-        versionName = "0.1.3"
+        versionCode = 4206
+        versionName = "0.1.4"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -190,7 +190,9 @@ abstract class CompilaMotor @Inject constructor(private val processos: ExecOpera
             raiz.resolve("target/${alvo.first}/release/libtecla_certa.so")
                 .copyTo(bibliotecas.get().asFile.resolve("$pasta/libtecla_certa.so"), overwrite = true)
         }
-        raiz.resolve("motor/dados/palavras.fst").copyTo(dados.get().asFile.resolve("palavras.fst"), overwrite = true)
+        listOf("palavras.fst", "pares.fst").forEach {
+            raiz.resolve("motor/dados/$it").copyTo(dados.get().asFile.resolve(it), overwrite = true)
+        }
         dados.get().asFile.resolve("licencas.txt").outputStream().use { saida ->
             processos.exec {
                 workingDir = raiz
