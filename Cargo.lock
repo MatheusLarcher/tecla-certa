@@ -2887,7 +2887,7 @@ dependencies = [
 
 [[package]]
 name = "monta-dicionario"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "fst",
 ]
@@ -4444,7 +4444,7 @@ dependencies = [
 
 [[package]]
 name = "servidor-falso"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde_json",
  "tecla-certa-motor",
@@ -4968,7 +4968,7 @@ dependencies = [
 
 [[package]]
 name = "tecla-certa-configuracoes"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde_json",
  "slint",
@@ -4978,7 +4978,7 @@ dependencies = [
 
 [[package]]
 name = "tecla-certa-ia"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "anthropic",
  "serde_json",
@@ -4990,7 +4990,7 @@ dependencies = [
 
 [[package]]
 name = "tecla-certa-motor"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "fst",
  "jni",
@@ -4999,7 +4999,7 @@ dependencies = [
 
 [[package]]
 name = "tecla-certa-windows"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde_json",
  "servidor-falso",

@@ -4,6 +4,7 @@ pub mod ajustes;
 #[cfg(not(target_os = "android"))]
 mod c;
 mod ensinadas;
+mod grudadas;
 pub mod ia;
 #[cfg(target_os = "android")]
 mod jni;
@@ -25,8 +26,13 @@ const INGLES: u64 = 1 << 40;
 
 /// Vantagem que a primeira opção precisa ter para trocar sozinha.
 const FOLGA: f64 = 1.5;
+/// A mesma, para a separação ganhar de uma palavra parecida.
+const FOLGA_PARA_SEPARAR: f64 = 2.0;
 const PESO_DO_ERRO: f64 = 4.5;
 const MAIOR_PALAVRA: usize = 30;
+/// Letras de várias palavras escritas sem espaço.
+const MENOR_GRUDADA: usize = 4;
+const MAIOR_GRUDADA: usize = 60;
 /// Vezes que uma palavra aparece nas legendas para contar como comum.
 const COMUM: u64 = 30;
 const ABRE: &[char] = &['(', '[', '{', '"', '\'', '“', '‘', '«', '¿', '¡', '*', '_', '~', '—', '–'];
@@ -111,15 +117,27 @@ impl Motor {
             let certa = certa.to_string();
             return Avaliacao { troca: Some(certa.clone()), sugestoes: vec![certa], ..Default::default() };
         }
-        let achadas = self.parecidas(p);
+        let letras = p.chars().count();
+        let mut achadas = if letras <= MAIOR_PALAVRA { self.parecidas(p) } else { Vec::new() };
         let valor = self.dicionario.get(p).map(Output::value);
+        if valor.is_none() && letras >= MENOR_GRUDADA {
+            achadas.extend(grudadas::separa(&self.dicionario, p));
+            achadas.sort_by(|a, b| b.pontos.total_cmp(&a.pontos));
+            achadas.truncate(3);
+        }
         let peso = valor.and_then(peso_de);
         // Só falta o acento e a versão com acento é bem mais comum: troca mesmo que a digitada exista (maquina -> máquina).
         let acentuada = achadas.iter().find(|a| a.palavra != p && a.palavra.chars().map(sem_acento).eq(p.chars()));
         let troca = match acentuada {
             Some(a) if !listas::COM_E_SEM_ACENTO.contains(&p) && peso.is_none_or(|p| a.peso - p >= FOLGA) => Some(a),
-            _ if valor.is_some() || p.chars().count() < 3 => None,
+            _ if valor.is_some() || letras < 3 => None,
             _ => match &achadas[..] {
+                // Entre dois jeitos de separar, vale o mais provável: deixar grudado seria pior.
+                [separada, outras @ ..] if separada.palavra.contains(' ') => {
+                    let parecida = outras.iter().find(|a| !a.palavra.contains(' '));
+                    let ganha = parecida.is_none_or(|a| separada.pontos - a.pontos >= FOLGA_PARA_SEPARAR);
+                    (ganha && grudadas::convence(separada.pontos, letras)).then_some(separada)
+                }
                 [primeira, segunda, ..] if primeira.pontos - segunda.pontos < FOLGA => None,
                 todas => todas.first(),
             },
@@ -169,7 +187,7 @@ fn comeca_frase(antes: &str) -> bool {
 /// Número, sigla, link, e-mail, WhatsApp, "kkkk", "vdd" e "siiim" ficam como a pessoa escreveu.
 fn nao_mexe(palavra: &str) -> bool {
     let letras: Vec<char> = palavra.chars().collect();
-    !(2..=MAIOR_PALAVRA).contains(&letras.len())
+    !(2..=MAIOR_GRUDADA).contains(&letras.len())
         || !letras.iter().all(|c| c.is_alphabetic())
         || letras[1..].iter().any(|c| c.is_uppercase())
         || !palavra.to_lowercase().chars().any(|c| "aeiouy".contains(sem_acento(c)))
@@ -236,6 +254,7 @@ fn custo_da_sobra(digitada: &[char], j: usize) -> f64 {
     }
 }
 
+#[derive(Clone)]
 struct Parecida {
     palavra: String,
     peso: f64,

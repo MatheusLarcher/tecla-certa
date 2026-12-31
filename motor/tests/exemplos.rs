@@ -39,6 +39,50 @@ fn corrige() {
 }
 
 #[test]
+fn separa_palavras_grudadas() {
+    confere(&[
+        ("euquero uma pizza", "eu quero uma pizza"),
+        ("Bomdia, tudobem?", "Bom dia, tudo bem?"),
+        ("corrigiraspalavras grudadas", "corrigir as palavras grudadas"),
+        ("vocevai amanha", "você vai amanhã"),
+        ("naosei oqueeuquero", "não sei o que eu quero"),
+        ("precisoq vcfaça isso", "preciso q vc faça isso"),
+        ("agentevai asvezes", "a gente vai às vezes"),
+        ("quandoeudigitopalavrasjuntassemespaco", "quando eu digito palavras juntas sem espaço"),
+    ]);
+}
+
+#[test]
+fn nao_separa_erro_de_digitacao_nem_palavra_inteira() {
+    let motor = Motor::abrir(None);
+    let palavras = [
+        "noso",
+        "semna",
+        "proque",
+        "teclaro",
+        "obrigdo",
+        "celualr",
+        "impresora",
+        "parada",
+        "embora",
+        "agora",
+        "depois",
+        "comigo",
+        "supergênio",
+        "microondas",
+        "hahahahaha",
+        "apura",
+        "kubuntu",
+        "supabase",
+        "alcaios",
+        "rayssa",
+    ];
+    for palavra in palavras {
+        assert!(motor.avaliar(palavra, false).troca.is_none_or(|t| !t.contains(' ')), "{palavra}");
+    }
+}
+
+#[test]
 fn mantem_pontuacao_e_maiuscula() {
     confere(&[
         ("(nao) \"voce\", *preguisoso*!", "(não) \"você\", *preguiçoso*!"),

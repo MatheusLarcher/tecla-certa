@@ -179,6 +179,9 @@ pub const EMENDAS: &[(&str, &str)] = &[
     ("oque", "o que"),
     ("pelomenos", "pelo menos"),
     ("nadaver", "nada a ver"),
+    ("asvezes", "às vezes"),
+    ("àsvezes", "às vezes"),
+    ("teamo", "te amo"),
 ];
 
 /// Só a frase diz se falta o acento ("esta semana", "publica isso") ou outra letra ("fa" de "faz"): não trocam sozinhas.

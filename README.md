@@ -9,6 +9,7 @@ Você escreve `o celualr nao liga` e, ao apertar espaço, vira `o celular não l
 ## O que ele faz
 
 - Corrige no espaço, e só quando tem certeza. Na dúvida, mostra a sugestão e espera você escolher.
+- Separa palavras grudadas: `euquero uma pizza` vira `eu quero uma pizza`.
 - Backspace logo depois da troca desfaz e ensina a palavra.
 - Funciona sem internet. Em campo de senha, não faz nada.
 - **IA, opcional e desligada de fábrica:** lê a frase inteira e acerta o que o dicionário não vê (`eu quero sabe mais não deu` vira `eu quero saber mas não deu`). Usa a chave da Anthropic de cada pessoa. **Com ela ligada, quase tudo o que se digita vai para a Anthropic.** O app avisa isso antes de ligar, e a [política de privacidade](https://matheuslarcher.github.io/tecla-certa/privacidade/) explica.
