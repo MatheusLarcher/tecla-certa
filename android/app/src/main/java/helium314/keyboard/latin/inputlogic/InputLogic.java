@@ -78,6 +78,7 @@ import helium314.keyboard.latin.utils.TextRange;
 import helium314.keyboard.latin.utils.TimestampKt;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
@@ -134,6 +135,11 @@ public final class InputLogic {
     private String mWordBeingCorrectedByCursor = null;
 
     private boolean mJustRevertedACommit = false;
+    /** Tecla Certa: como a palavra estava cada vez que a pessoa começou a apagá-la. */
+    private final LinkedHashSet<String> mApagadas = new LinkedHashSet<>();
+    private boolean mApagando = false;
+    /** Tecla Certa: onde a pontuação foi colada na palavra. Se a pessoa a apagar e puser de novo solta, fica solta. */
+    private int mColadaEm = Constants.NOT_A_CURSOR_POSITION;
 
     private long mCursorMoveExpectedUntil = 0L;
 
@@ -167,6 +173,8 @@ public final class InputLogic {
     public void startInput(final String combiningSpec, final SettingsValues settingsValues) {
         mEnteredText = null;
         mWordBeingCorrectedByCursor = null;
+        esqueceApagadas();
+        mColadaEm = Constants.NOT_A_CURSOR_POSITION;
         mConnection.onStartInput();
         if (!mWordComposer.getTypedWord().isEmpty()) {
             // For messaging apps that offer send button, the IME does not get the opportunity
@@ -1041,6 +1049,8 @@ public final class InputLogic {
         // make it shorter (possibly cut into several pieces). Also factor
         // handleNonSpecialCharacterEvent which has the same name as other handle* methods but is
         // not the same.
+        mApagando = false;
+        mColadaEm = Constants.NOT_A_CURSOR_POSITION;
         boolean isComposingWord = mWordComposer.isComposingWord();
         mWordComposer.unsetBatchMode(); // relevant in case we continue a batch word with normal typing
 
@@ -1190,6 +1200,13 @@ public final class InputLogic {
             if (trocaAntesDaPontuacao()) inputTransaction.setDidAutoCorrect(); // sem isto o Backspace não desfaz
         }
 
+        if (!wasComposingWord && !event.isSuggestionStripPress() && colaPontuacao(codePoint, settingsValues)) {
+            mSpaceState = SpaceState.PHANTOM;
+            mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+            return;
+        }
+
         final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
 
         final boolean isInsideDoubleQuoteOrAfterDigit = Constants.CODE_DOUBLE_QUOTE == codePoint
@@ -1324,6 +1341,8 @@ public final class InputLogic {
             } else {
                 if (GestureDataGatheringKt.useBackgroundGathering)
                     BackgroundGatheringCache.INSTANCE.removeLast(mWordComposer.getTypedWord());
+                if (!mApagando) mApagadas.add(mWordComposer.getTypedWord());
+                mApagando = true;
                 mWordComposer.applyProcessedEvent(event);
                 StatsUtils.onBackspacePressed(1);
             }
@@ -1335,6 +1354,10 @@ public final class InputLogic {
             updateInlineEmojiSearch();
             inputTransaction.setRequiresUpdateSuggestions();
         } else {
+            esqueceApagadas(); // o que se apaga agora já é outra palavra
+            final boolean soFaltavaAcento = mLastComposedWord.canRevertCommit() && corrigeEmPortugues()
+                    && Corretor.soFaltavaAcento(mLastComposedWord.mTypedWord, mLastComposedWord.mCommittedWord.toString());
+            if (soFaltavaAcento) mLastComposedWord.deactivate(); // ninguém quer o "nao" de volta: apaga só o espaço
             if (mLastComposedWord.canRevertCommit() && inputTransaction.getSettingsValues().mBackspaceRevertsAutocorrect) {
                 final String lastComposedWord = mLastComposedWord.mTypedWord;
                 revertCommit(inputTransaction);
@@ -1977,7 +2000,10 @@ public final class InputLogic {
             }
         }
         mConnection.deleteTextBeforeCursor(deleteLength);
-        if (corrigeEmPortugues()) ensina(Corretor.nucleo(originallyTypedWord.toString()));
+        if (corrigeEmPortugues()) {
+            final String digitada = Corretor.nucleo(originallyTypedWord.toString());
+            if (Motor.desfeita(digitada, Corretor.nucleo(committedWordString))) mLatinIME.avisaQueEnsinou(digitada);
+        }
         if (!TextUtils.isEmpty(committedWord)) {
             unlearnWord(committedWordString, inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.REVERT);
         }
@@ -2036,6 +2062,41 @@ public final class InputLogic {
     /** Tecla Certa: se quem corrige é o motor. */
     private boolean corrigeEmPortugues() {
         return Corretor.vale(mDictionaryFacilitator.getCurrentLocale());
+    }
+
+    private void esqueceApagadas() {
+        mApagadas.clear();
+        mApagando = false;
+    }
+
+    /** Tecla Certa: a pessoa apagou o que digitou e escreveu `nova` no lugar. Se era conserto, ele passa a valer sempre. */
+    private void aprendeConserto(final SettingsValues settingsValues, final String nova) {
+        if (settingsValues.mAutoCorrectEnabled && !settingsValues.mIncognitoModeEnabled && corrigeEmPortugues()) {
+            for (final String apagada : mApagadas) Motor.aprende(Corretor.nucleo(apagada), mConnection.antesDaPalavra() + nova);
+        }
+        esqueceApagadas();
+    }
+
+    /** Tecla Certa: a pessoa excluiu na barra a palavra que entraria no lugar da que está digitando. */
+    public boolean esqueceConserto(final String certa) {
+        return corrigeEmPortugues() && Motor.esqueceConserto(Corretor.nucleo(mWordComposer.getTypedWord()), certa);
+    }
+
+    /** Tecla Certa: em "oi ," o espaço sai, e a vírgula cola na palavra. O espaço de depois entra com a próxima letra. */
+    private boolean colaPontuacao(final int codePoint, final SettingsValues settingsValues) {
+        if (".,;:!?…)]}".indexOf(codePoint) < 0 || !settingsValues.mAutoCorrectEnabled || !corrigeEmPortugues()) return false;
+        final String antes = mConnection.antesDaPalavra();
+        final int espaco = antes.length() - 1;
+        if (espaco < 1 || antes.charAt(espaco) != ' ' && antes.charAt(espaco) != '\u00a0') return false; // o Chrome usa o segundo
+        final char anterior = antes.charAt(espaco - 1);
+        final boolean seguida = anterior == codePoint || "!?".indexOf(anterior) >= 0 && "!?".indexOf(codePoint) >= 0;
+        if (!Character.isLetterOrDigit(anterior) && ")]}\"”’%".indexOf(anterior) < 0 && !seguida) return false;
+        final int lugar = mConnection.getExpectedSelectionStart() - 1;
+        if (mConnection.hasSelection() || lugar == mColadaEm) return false;
+        mConnection.deleteTextBeforeCursor(1);
+        mConnection.commitCodePoint(codePoint);
+        mColadaEm = lugar;
+        return true;
     }
 
     private void ensina(final String palavra) {
@@ -2239,6 +2300,7 @@ public final class InputLogic {
     private void resetEntireInputState(final int newSelStart, final int newSelEnd,
             final boolean clearSuggestionStrip) {
         final boolean shouldFinishComposition = mWordComposer.isComposingWord();
+        esqueceApagadas();
         resetComposingState(true /* alsoResetLastComposedWord */);
         if (clearSuggestionStrip) {
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
@@ -2538,6 +2600,7 @@ public final class InputLogic {
             Log.d(TAG, "commitChosenWord() : NgramContext = " + ngramContext);
             startTimeMillis = SystemClock.elapsedRealtime();
         }
+        aprendeConserto(settingsValues, chosenWord);
         mConnection.commitText(chosenWordWithSuggestions, 1);
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;

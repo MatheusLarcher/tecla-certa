@@ -177,3 +177,74 @@ fn balao_espera_a_palavra_acabar() {
         assert!(!motor.avaliar(errada, false).incompleta, "{errada}");
     }
 }
+
+#[test]
+fn desfazer_uma_vez_nao_ensina() {
+    let mut motor = Motor::abrir(None);
+    assert!(!motor.desfeita("atalizo", "atualizo"));
+    assert!(!motor.avaliar("atalizo", false).existe, "um apagar sem querer não pode calar o corretor");
+    assert!(motor.desfeita("Atalizo", "Atualizo"), "na segunda vez é de propósito");
+    assert!(motor.avaliar("atalizo", false).existe);
+}
+
+#[test]
+fn desfazer_so_o_acento_nunca_ensina() {
+    let mut motor = Motor::abrir(None);
+    for _ in 0..3 {
+        assert!(!motor.desfeita("nao", "não"));
+        assert!(!motor.desfeita("Voce", "Você"));
+    }
+    assert_eq!(digita(&motor, "eu nao sei"), "eu não sei");
+}
+
+#[test]
+fn esquece_o_que_so_faltava_acento() {
+    let mut motor = Motor::abrir(None);
+    for palavra in ["nao", "voce", "playstore"] {
+        motor.ensinadas.ensinar(palavra).unwrap();
+    }
+    motor.esquece_sem_acento().unwrap();
+    assert_eq!(motor.ensinadas.lista().collect::<Vec<_>>(), ["playstore"]);
+}
+
+#[test]
+fn lembra_do_conserto() {
+    let mut motor = Motor::abrir(None);
+    assert!(motor.aprende("larhcer", "falei com o Larcher"));
+    assert!(motor.aprende("cnpg", "o CNPJ"));
+    assert!(motor.aprende("Querp", "Quero"), "a maiúscula do começo da frase não é da palavra");
+    assert_eq!(digita(&motor, "o larhcer tem cnpg querp"), "o Larcher tem CNPJ quero");
+    assert_eq!(digita(&motor, "Larhcer veio"), "Larcher veio");
+    assert!(motor.aprende("larhcer", "o larcher"), "o conserto mais novo vale");
+    assert!(motor.avaliar("larhcer", false).aprendida);
+    assert!(motor.esquece_conserto("Larhcer", "larcher"));
+    assert!(!motor.avaliar("larhcer", false).aprendida);
+}
+
+#[test]
+fn nao_aprende_o_que_nao_e_conserto() {
+    let mut motor = Motor::abrir(None);
+    for (apagada, no_lugar, por_que) in [
+        ("casa", "a caixa", "casa existe"),
+        ("blz", "beleza", "gíria conhecida"),
+        ("obrigadao", "valeu", "mudou de ideia"),
+        ("nao", "nada", "ele já põe o acento"),
+        ("minhacasa", "minha", "só tirou o fim, que vem depois"),
+        ("fa", "fala", "curta demais"),
+        ("fazre", "fazre", "ficou igual"),
+        ("fazre", "faz3", "não é palavra"),
+    ] {
+        assert!(!motor.aprende(apagada, no_lugar), "{por_que}");
+    }
+    assert_eq!(motor.consertos.lista().count(), 0);
+}
+
+#[test]
+fn conserto_fica_gravado_ao_lado_das_ensinadas() {
+    let pasta = env::temp_dir().join(format!("tecla-certa-consertos-{}", process::id()));
+    let arquivo = pasta.join("palavras.txt");
+    assert!(Motor::abrir(Some(&arquivo)).aprende("larhcer", "o Larcher"));
+    let motor = Motor::abrir(Some(&arquivo));
+    assert_eq!(motor.consertos.lista().collect::<Vec<_>>(), [("larhcer", "Larcher")]);
+    fs::remove_dir_all(pasta).unwrap();
+}

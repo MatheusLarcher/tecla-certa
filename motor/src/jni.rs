@@ -85,12 +85,69 @@ pub extern "system" fn ensina<'a>(env: EnvUnowned<'a>, _: JClass<'a>, palavra: J
     })
 }
 
+/// A pessoa apagou logo depois da troca. Se isso ensinou a palavra.
+#[jni_mangle("com.larchertech.teclacerta.Motor")]
+pub extern "system" fn desfeita<'a>(
+    env: EnvUnowned<'a>,
+    _: JClass<'a>,
+    digitada: JString<'a>,
+    trocada: JString<'a>,
+) -> jboolean {
+    responde(env, |env| {
+        let (digitada, trocada) = (digitada.try_to_string(env)?, trocada.try_to_string(env)?);
+        Ok(motor().write().expect("motor inteiro").desfeita(&digitada, &trocada))
+    })
+}
+
+/// Se gravou.
+#[jni_mangle("com.larchertech.teclacerta.Motor")]
+pub extern "system" fn esqueceSemAcento<'a>(env: EnvUnowned<'a>, _: JClass<'a>) -> jboolean {
+    responde(env, |_| Ok(motor().write().expect("motor inteiro").esquece_sem_acento().is_ok()))
+}
+
 /// Se gravou.
 #[jni_mangle("com.larchertech.teclacerta.Motor")]
 pub extern "system" fn esquece<'a>(env: EnvUnowned<'a>, _: JClass<'a>, palavra: JString<'a>) -> jboolean {
     responde(env, |env| {
         let palavra = palavra.try_to_string(env)?;
         Ok(motor().write().expect("motor inteiro").ensinadas.esquecer(&palavra).is_ok())
+    })
+}
+
+/// A pessoa apagou `apagada` e fechou a palavra que termina `texto`. Se isso ensinou a troca.
+#[jni_mangle("com.larchertech.teclacerta.Motor")]
+pub extern "system" fn aprende<'a>(
+    env: EnvUnowned<'a>,
+    _: JClass<'a>,
+    apagada: JString<'a>,
+    texto: JString<'a>,
+) -> jboolean {
+    responde(env, |env| {
+        let (apagada, texto) = (apagada.try_to_string(env)?, texto.try_to_string(env)?);
+        Ok(motor().write().expect("motor inteiro").aprende(&apagada, &texto))
+    })
+}
+
+/// Se era uma troca aprendida.
+#[jni_mangle("com.larchertech.teclacerta.Motor")]
+pub extern "system" fn esqueceConserto<'a>(
+    env: EnvUnowned<'a>,
+    _: JClass<'a>,
+    errada: JString<'a>,
+    certa: JString<'a>,
+) -> jboolean {
+    responde(env, |env| {
+        let (errada, certa) = (errada.try_to_string(env)?, certa.try_to_string(env)?);
+        Ok(motor().write().expect("motor inteiro").esquece_conserto(&errada, &certa))
+    })
+}
+
+/// Lista de pares: [errada, certa].
+#[jni_mangle("com.larchertech.teclacerta.Motor")]
+pub extern "system" fn consertos<'a>(env: EnvUnowned<'a>, _: JClass<'a>) -> JString<'a> {
+    responde(env, |env| {
+        let lista: Value = le(|m| m.consertos.lista().map(|(errada, certa)| json!([errada, certa])).collect());
+        JString::from_str(env, lista.to_string())
     })
 }
 
@@ -104,7 +161,9 @@ pub extern "system" fn ensinadas<'a>(env: EnvUnowned<'a>, _: JClass<'a>) -> JStr
 #[jni_mangle("com.larchertech.teclacerta.Motor")]
 pub extern "system" fn recarrega<'a>(env: EnvUnowned<'a>, _: JClass<'a>) {
     responde(env, |_| {
-        motor().write().expect("motor inteiro").ensinadas.recarregar();
+        let mut motor = motor().write().expect("motor inteiro");
+        motor.ensinadas.recarregar();
+        motor.consertos.recarregar();
         Ok(())
     })
 }

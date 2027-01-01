@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::fmt::Display;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -47,20 +48,25 @@ impl Ensinadas {
     }
 
     fn gravar(&self) -> io::Result<()> {
-        let Some(arquivo) = &self.arquivo else { return Ok(()) };
-        if let Some(pasta) = arquivo.parent() {
-            fs::create_dir_all(pasta)?;
-        }
-        let novo = arquivo.with_extension("novo");
-        let mut opcoes = fs::OpenOptions::new();
-        opcoes.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut opcoes, 0o600);
-        let mut saida = opcoes.open(&novo)?;
-        for palavra in &self.palavras {
-            writeln!(saida, "{palavra}")?;
-        }
-        saida.sync_all()?;
-        fs::rename(novo, arquivo)
+        grava(self.arquivo.as_deref(), self.palavras.iter())
     }
+}
+
+/// Uma linha para cada, só para a própria pessoa ler. Sem arquivo não faz nada.
+pub(crate) fn grava(arquivo: Option<&Path>, linhas: impl Iterator<Item = impl Display>) -> io::Result<()> {
+    let Some(arquivo) = arquivo else { return Ok(()) };
+    if let Some(pasta) = arquivo.parent() {
+        fs::create_dir_all(pasta)?;
+    }
+    let novo = arquivo.with_extension("novo");
+    let mut opcoes = fs::OpenOptions::new();
+    opcoes.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut opcoes, 0o600);
+    let mut saida = opcoes.open(&novo)?;
+    for linha in linhas {
+        writeln!(saida, "{linha}")?;
+    }
+    saida.sync_all()?;
+    fs::rename(novo, arquivo)
 }

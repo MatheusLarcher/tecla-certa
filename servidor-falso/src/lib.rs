@@ -18,6 +18,7 @@ const TROCAS: &[(&str, &str)] = &[
     ("mais não", "mas não"),
     ("vou fica ", "vou ficar "),
     ("você chega em", "você chegar em"),
+    ("eles foi ", "eles foram "),
 ];
 
 /// Atende para sempre, com `atraso` antes de cada resposta.

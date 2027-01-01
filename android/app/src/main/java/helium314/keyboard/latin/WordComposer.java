@@ -36,6 +36,8 @@ public final class WordComposer {
     private final InputPointers mInputPointers;
     private SuggestedWordInfo mAutoCorrection;
     private boolean mIsResumed;
+    /** Tecla Certa: como a palavra estava ao ser retomada. */
+    private String mRetomada = "";
     private boolean mIsBatchMode;
     // A memory of the last rejected batch mode suggestion, if any. This goes like this: the user
     // gestures a word, is displeased with the results and hits backspace, then gestures again.
@@ -85,6 +87,7 @@ public final class WordComposer {
         mInputPointers = other.mInputPointers; // ideally we would have an actual copy, but for current use it should be ok
         mAutoCorrection = other.mAutoCorrection;
         mIsResumed = other.mIsResumed;
+        mRetomada = other.mRetomada;
         mIsBatchMode = other.mIsBatchMode;
         mRejectedBatchModeSuggestion = other.mRejectedBatchModeSuggestion;
         mTypedWordCache = other.mTypedWordCache;
@@ -316,6 +319,7 @@ public final class WordComposer {
             applyProcessedEvent(processedEvent);
         }
         mIsResumed = true;
+        mRetomada = getTypedWord();
     }
 
     /**
@@ -432,6 +436,11 @@ public final class WordComposer {
         return mIsResumed;
     }
 
+    /** Tecla Certa: o cursor só voltou para uma palavra que já estava no campo. Se a pessoa a consertou, já não é a mesma. */
+    public boolean retomadaIntacta() {
+        return mIsResumed && mRetomada.equals(getTypedWord());
+    }
+
     // `type' should be one of the LastComposedWord.COMMIT_TYPE_* constants above.
     // committedWord should contain suggestion spans if applicable.
     public LastComposedWord commitWord(final int type, final CharSequence committedWord,
@@ -474,6 +483,7 @@ public final class WordComposer {
         mCursorPositionWithinWord = mCodePointSize;
         mRejectedBatchModeSuggestion = null;
         mIsResumed = true;
+        mRetomada = getTypedWord();
     }
 
     public boolean isBatchMode() {

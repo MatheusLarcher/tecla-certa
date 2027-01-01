@@ -132,12 +132,12 @@ fn palavras(letras: &[char]) -> Vec<(usize, usize)> {
     trechos(letras, |c| c.is_alphanumeric() || c == '_' || acento_solto(c))
 }
 
-fn simples(p: &str) -> Vec<char> {
+pub(crate) fn simples(p: &str) -> Vec<char> {
     p.to_lowercase().chars().filter(|c| !acento_solto(*c) && *c != ' ').map(sem_acento).collect()
 }
 
 /// Quantas letras mudam. Acento e espaço não contam; vizinhas trocadas contam 1.
-fn letras_diferentes(a: &[char], b: &[char]) -> usize {
+pub(crate) fn letras_diferentes(a: &[char], b: &[char]) -> usize {
     let mut d = vec![vec![0; b.len() + 1]; a.len() + 1];
     for i in 0..=a.len() {
         for j in 0..=b.len() {

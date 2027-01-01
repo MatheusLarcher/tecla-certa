@@ -146,11 +146,11 @@ fun createCorretorSettings(context: Context) = listOf(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Ajuda(R.string.tc_palavras_ajuda)
                     LazyColumn {
-                        items(palavras, { it }) { palavra ->
+                        items(palavras, { it.toString() }) { palavra ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                                Text(palavra, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                Text(palavra.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 DeleteButton {
-                                    Motor.esquece(palavra)
+                                    if (palavra.certa == null) Motor.esquece(palavra.errada) else Motor.esqueceConserto(palavra.errada, palavra.certa)
                                     palavras = ensinadas()
                                 }
                             }
@@ -212,10 +212,17 @@ fun createCreditos(context: Context) = Setting(context, CREDITOS, R.string.tc_cr
     }
 }
 
-private fun ensinadas(): List<String> {
+/** Uma palavra que o corretor deixa em paz ou, com [certa], um conserto que ele repete. */
+private class Ensinada(val errada: String, val certa: String?) {
+    override fun toString() = if (certa == null) errada else "$errada → $certa"
+}
+
+private fun ensinadas(): List<Ensinada> {
     if (!Motor.pronto) return emptyList()
-    val lista = JSONArray(Motor.ensinadas())
-    return List(lista.length(), lista::getString)
+    val palavras = JSONArray(Motor.ensinadas())
+    val consertos = JSONArray(Motor.consertos())
+    return List(palavras.length()) { Ensinada(palavras.getString(it), null) } +
+        List(consertos.length()) { consertos.getJSONArray(it).let { par -> Ensinada(par.getString(0), par.getString(1)) } }
 }
 
 @Composable

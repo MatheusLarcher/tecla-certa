@@ -190,7 +190,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
 
+    private val desfazer = createToolbarKey(context, ToolbarKey.UNDO).apply {
+        isVisible = false
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        Settings.getValues().mColors.setColor(this, ColorType.TOOL_BAR_KEY)
+        Settings.getValues().mColors.setBackground(this, ColorType.STRIP_BACKGROUND)
+    }
+
     init {
+        val barra = sugestoes as ViewGroup
+        barra.addView(desfazer, barra.indexOfChild(pinnedKeys), LinearLayout.LayoutParams(
+            resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width), LayoutParams.MATCH_PARENT))
+        suggestionsStrip.addOnLayoutChangeListener { _, esquerda, _, direita, _, antesEsquerda, _, antesDireita, _ ->
+            // com o botão a barra encolhe, e as palavras precisam caber de novo
+            if (direita - esquerda != antesDireita - antesEsquerda && !isExternalSuggestionVisible && !suggestedWords.isEmpty)
+                post { setSuggestions(suggestedWords, direction != 1) }
+        }
         addView(recado, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
@@ -219,6 +234,20 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         dismissMoreSuggestionsPanel()
         sugestoes.isInvisible = true
         recado.isVisible = true
+    }
+
+    /** O desfazer da IA: um botão pequeno ao lado das sugestões, que continuam ali. [toque] nulo tira o botão. */
+    fun mostraDesfazer(aviso: String?, toque: (() -> Unit)?) {
+        desfazer.contentDescription = aviso
+        desfazer.setOnClickListener {
+            AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
+            toque?.invoke()
+        }
+        val barra = sugestoes as ViewGroup
+        val animacao = barra.layoutTransition
+        barra.layoutTransition = null // com ela, a barra diria a largura antiga na hora de refazer as palavras
+        desfazer.isVisible = toque != null
+        barra.layoutTransition = animacao
     }
 
     fun tiraRecado() {
@@ -480,7 +509,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             showSourceDict(wordView)
             return true
         }
-        return showMoreSuggestions()
+        return showMoreSuggestions() || showIcon // Tecla Certa: soltar o dedo não pode escolher a palavra, senão a lixeira some
     }
 
     private fun showMoreSuggestions(): Boolean {

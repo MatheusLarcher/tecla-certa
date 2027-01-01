@@ -4,7 +4,8 @@
 <resources>
     <!-- Na barra de sugestões: uma linha -->
     <string name="ia">Corrigir com a IA</string>
-    <string name="tc_desfazer">Desfazer</string>
+    <!-- Lido em voz alta no botão de desfazer. %s: “IA: foi → foram” -->
+    <string name="tc_ia_desfazer">%s. Desfazer</string>
     <string name="tc_ver">Ver</string>
     <string name="tc_ensinou">“%s” não será mais trocada</string>
     <string name="tc_corretor_ligado">Corretor ligado</string>
@@ -102,7 +103,7 @@
         <item quantity="one">%d palavra</item>
         <item quantity="other">%d palavras</item>
     </plurals>
-    <string name="tc_palavras_ajuda">Quando o corretor trocar uma palavra que estava certa, toque em apagar logo depois: ele desfaz e aprende.</string>
+    <string name="tc_palavras_ajuda">Quando o corretor trocar uma palavra que estava certa, toque em apagar logo depois: ele desfaz. Se você desfizer a mesma troca outra vez, ele aprende.\n\nQuando você apagar uma palavra que não existe e escrever outra no lugar, ele passa a fazer essa troca sozinho.</string>
     <string name="tc_parados">Apps sem corretor</string>
     <string name="tc_parados_nenhum">Nenhum</string>
     <plurals name="tc_parados_quantos">

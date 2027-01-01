@@ -5,7 +5,7 @@ use crate::ia::{Mudanca, Revisao};
 use serde_json::{Value, json};
 
 pub fn avaliacao(a: &Avaliacao) -> Value {
-    json!({ "existe": a.existe, "troca": a.troca, "sugestoes": a.sugestoes, "incompleta": a.incompleta })
+    json!({ "existe": a.existe, "troca": a.troca, "sugestoes": a.sugestoes, "incompleta": a.incompleta, "aprendida": a.aprendida })
 }
 
 pub fn revisao(r: &Revisao) -> Value {

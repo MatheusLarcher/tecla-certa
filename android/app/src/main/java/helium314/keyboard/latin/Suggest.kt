@@ -104,7 +104,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             val daPessoa = suggestionResults.any {
                 it.mSourceDict.mDictType in arrayOf(Dictionary.TYPE_USER, Dictionary.TYPE_APPS) && it.mWord.equals(typedWordString, true)
             }
-            !avaliacao.existe to (avaliacao.troca != null && isCorrectionEnabled && !wordComposer.isResumed && !daPessoa)
+            !avaliacao.existe to (avaliacao.troca != null && isCorrectionEnabled && !wordComposer.retomadaIntacta() && !daPessoa)
         } else shouldBeAutoCorrected(
             trailingSingleQuotesCount,
             capitalizedTypedWord,

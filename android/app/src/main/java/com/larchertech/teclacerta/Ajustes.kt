@@ -8,6 +8,8 @@ object Ajustes {
     const val IA = "tecla_certa_ia"
     const val IA_MODO = "tecla_certa_ia_modo"
     const val PARADOS = "tecla_certa_apps_parados"
+    /** As "nao" e "voce" que um apagar ensinava até a 0.1.4 já saíram da lista. */
+    const val SEM_ACENTO_ESQUECIDAS = "tecla_certa_sem_acento_esquecidas"
 
     const val SOZINHA = "sozinha"
     const val SUGERE = "sugere"

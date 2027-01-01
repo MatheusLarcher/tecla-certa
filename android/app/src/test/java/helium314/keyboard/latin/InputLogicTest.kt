@@ -44,6 +44,8 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -79,6 +81,27 @@ class InputLogicTest {
     init {
         ShadowLog.setupLogging()
         ShadowLog.stream = System.out
+    }
+
+    // Tecla Certa: "nai ", apaga duas vezes e conserta para "nao": a palavra é nova, e o corretor precisa olhar para ela
+    @Test fun palavraConsertadaNaoEhMaisARetomada() {
+        reset()
+        chainInput("isso nai ")
+        functionalKeyPress(KeyCode.DELETE)
+        assertTrue(composer.retomadaIntacta())
+        functionalKeyPress(KeyCode.DELETE)
+        input('o')
+        assertEquals("nao", composer.typedWord)
+        assertFalse(composer.retomadaIntacta())
+    }
+
+    @Test fun palavraQueJaEstavaAliContinuaIntacta() {
+        reset()
+        setText("eu nao")
+        setCursorPosition(5)
+        setCursorPosition(6)
+        assertEquals("nao", composer.typedWord)
+        assertTrue(composer.retomadaIntacta())
     }
 
     @Test fun inputCode() {

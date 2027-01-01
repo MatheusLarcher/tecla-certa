@@ -26,6 +26,8 @@ private const val PALAVRAS = 6
 /** Depois disso a resposta da IA não entra mais. */
 private const val VALIDADE = 6000L
 private const val AVISO = 3000L
+/** Quanto fica o botão de desfazer. */
+private const val DESFAZER = 10_000L
 private const val MAIOR_FRASE = 600
 
 /**
@@ -53,6 +55,7 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
     private val naPausa = Runnable { pede(false) }
     private val quandoParar = Runnable { tenta() }
     private val passouOAviso = Runnable { cala(); sugere() }
+    private val passouODesfazer = Runnable { esqueceDesfazer() }
     private var avisando = false
 
     /** A frase vai deste lugar do campo até o cursor: é o que foi digitado desde o último Enter, toque ou troca de campo. */
@@ -80,6 +83,7 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
         mudar = null
         sugestoes = null
         desfeitas.clear()
+        esqueceDesfazer()
         cala()
     }
 
@@ -185,8 +189,8 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
                 m.getString("velho"), m.getString("novo"))
         }
         val (trocas, sugestoes) = lista(revisao.getJSONArray("trocas")) to lista(revisao.getJSONArray("sugestoes"))
-        return if (pediram || Ajustes.modo(teclado.prefs()) == Ajustes.SOZINHA) trocas to sugestoes
-        else emptyList<Mudanca>() to (trocas + sugestoes).sortedBy { it.inicio }
+        val todas = (trocas + sugestoes).sortedBy { it.inicio }
+        return if (pediram || Ajustes.modo(teclado.prefs()) == Ajustes.SOZINHA) todas to emptyList() else emptyList<Mudanca>() to todas
     }
 
     private fun aplica(frase: String, trocas: List<Mudanca>) =
@@ -225,14 +229,26 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
             enviada = m.para
             if (m.sugestoes.isNotEmpty()) sugestoes = m.para to m.sugestoes
         }
-        if (m.aviso == null) return sugere()
-        val volta = m.desfaz
-        avisa(m.aviso, if (volta == null) null else R.string.tc_desfazer, if (volta == null) null else ({ desfaz(volta) }))
+        if (m.desfaz != null) ofereceDesfazer(m.aviso!!, m.desfaz)
+        else if (m.aviso != null) return avisa(m.aviso)
+        sugere()
+    }
+
+    private fun ofereceDesfazer(aviso: String, volta: Desfaz) {
         desfaz = volta
+        relogio.removeCallbacks(passouODesfazer)
+        relogio.postDelayed(passouODesfazer, DESFAZER)
+        teclado.barraDeSugestoes()?.mostraDesfazer(teclado.getString(R.string.tc_ia_desfazer, aviso)) { desfaz(volta) }
+    }
+
+    private fun esqueceDesfazer() {
+        relogio.removeCallbacks(passouODesfazer)
+        desfaz = null
+        teclado.barraDeSugestoes()?.mostraDesfazer(null, null)
     }
 
     private fun desfaz(volta: Desfaz) {
-        desfaz = null
+        esqueceDesfazer()
         sugestoes = null
         desfeitas += volta.velhas
         quandoDer(Mudar(volta.nova, volta.original, true, texto(R.string.tc_ia_desfeita)))
@@ -252,8 +268,8 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
             comeco = inicio
             enviada = nova
             val volta = Desfaz(nova, selecao, velhas(trocas))
-            avisa(aviso(trocas)!!, R.string.tc_desfazer) { desfaz(volta) }
-            desfaz = volta
+            cala()
+            ofereceDesfazer(aviso(trocas)!!, volta)
         }
     }
 
@@ -273,7 +289,6 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
 
     /** Por 3 segundos, em cima das sugestões. Um toque em qualquer lugar dele faz a [acao]. */
     fun avisa(texto: String, acao: Int? = null, toque: (() -> Unit)? = null) {
-        desfaz = null
         avisando = true
         relogio.removeCallbacks(passouOAviso)
         relogio.postDelayed(passouOAviso, AVISO)
@@ -282,7 +297,6 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
 
     private fun cala() {
         relogio.removeCallbacks(passouOAviso)
-        desfaz = null
         avisando = false
         teclado.barraDeSugestoes()?.tiraRecado()
     }
