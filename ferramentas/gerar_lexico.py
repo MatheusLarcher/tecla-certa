@@ -11,7 +11,7 @@ from collections import defaultdict
 from multiprocessing import Pool
 
 FONTES, TERMOS, SAIDA = sys.argv[1:4]
-INGLES = 1 << 40  # o mesmo valor de motor/src/lib.rs
+INGLES, DE_FORA = 1 << 40, 1 << 41  # os mesmos valores de motor/src/lib.rs
 PISO_DO_TERMO = 3000  # legenda de filme fala pouco de informática
 LETRAS = re.compile(r"[a-zªµºàáâãåçèéêëíîïñóôõöøúü]+")
 
@@ -91,16 +91,21 @@ if __name__ == "__main__":
     portugues = frozenset(lista)
 
     # Daqui em diante, só para reconhecer a palavra e não mexer nela.
+    de_fora = {}
     for i, (p, n) in enumerate(ler_vezes("en_50k.txt").items()):
         if p not in validas and LETRAS.fullmatch(p) and i < 20000:
-            lista[p] = lista.get(p, 0) + (INGLES if len(p) >= 4 and n >= 1500 else 0)
+            if len(p) >= 4 and n >= 1500:
+                lista[p] = lista.get(p, 0) + INGLES
+            elif p not in lista:
+                de_fora[p] = n if len(p) >= 4 else 0  # em mensagem, "con" e "nap" são erro de digitação
     nomes = {b.lower() for b in (e.partition("/")[0] for e in entradas) if b.isalpha() and b != b.lower()}
     comuns = {som(p) for p in portugues if lista[p] >= 1000}
     # Comum nas legendas e fora dos dicionários: quase sempre nome. Se soa como palavra comum, é erro de digitação.
     nomes |= {p for p, n in VEZES.items() if n >= 50 and som(p) not in comuns}
-    novos = {p for p in nomes if LETRAS.fullmatch(p) and p not in lista}
-    lista |= dict.fromkeys(novos, 0)
-    print(f"termos, inglês e {len(novos)} nomes: {len(lista)} no total")
+    de_fora |= {p: de_fora.get(p, 0) for p in nomes if LETRAS.fullmatch(p) and p not in lista}
+    # Muitos são erro de digitação que a legenda repetiu ("iso", "tudi"): com as vezes, o motor sabe quando desconfiar.
+    lista |= {p: DE_FORA + max(1, n + VEZES.get(p, 0)) for p, n in de_fora.items()}
+    print(f"termos, inglês e {len(de_fora)} de fora: {len(lista)} no total")
 
     with open(SAIDA, "w", encoding="utf-8") as arq:
         arq.writelines(f"{p}\t{lista[p]}\n" for p in sorted(lista))

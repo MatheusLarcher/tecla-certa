@@ -16,6 +16,7 @@ const POR_EXTENSO: &[(&str, &str)] = &[
     ("vc", "você"), ("vcs", "vocês"), ("cê", "você"), ("q", "que"), ("oq", "que"), ("pq", "porque"), ("tbm", "também"),
     ("tb", "também"), ("n", "não"), ("nao", "não"), ("ta", "está"), ("tá", "está"), ("to", "estou"), ("tô", "estou"),
     ("mt", "muito"), ("mto", "muito"), ("hj", "hoje"), ("eh", "é"), ("td", "tudo"), ("qnd", "quando"), ("qdo", "quando"),
+    ("pra", "para"),
 ];
 
 pub struct Contexto {

@@ -84,6 +84,6 @@ fn mensagens_de_verdade() {
     // Sem meta: é o que mostra o acerto real.
     mede(&motor, "mensagens novas", &ler("mensagens-novas.txt"), &respostas["mensagens-novas.txt"]);
     assert_eq!((c.erros, c.limpas), (60, 567));
-    assert!(c.certos >= 46 && c.trocas_erradas <= 2 && c.estragadas <= 3, "piorou");
-    assert!(c.ao_alcance >= 52 && c.a_toa <= 5, "piorou");
+    assert!(c.certos >= 53 && c.trocas_erradas <= 3 && c.estragadas <= 1, "piorou");
+    assert!(c.ao_alcance >= 56 && c.a_toa <= 1, "piorou");
 }

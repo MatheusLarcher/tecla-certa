@@ -161,6 +161,10 @@ pub const COLOQUIAIS: &[&str] = &[
     "pcs",
     "cel",
     "adm",
+    "sus",
+    "edu",
+    "sab",
+    "gta",
 ];
 
 /// Palavras juntas por engano. Nenhuma delas existe no dicionário.

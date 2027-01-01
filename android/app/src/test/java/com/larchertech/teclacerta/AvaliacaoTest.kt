@@ -31,6 +31,12 @@ class AvaliacaoTest {
     @Test fun `palavra certa nao ganha correcao`() =
         assertEquals(listOf("casaco"), junta("casa", true, null, listOf("caso"), false, "casaco"))
 
+    @Test fun `numero no lugar da primeira letra fica fora da composicao`() {
+        val avaliacao = Avaliacao("0ra", "", false, "pra", listOf("pra"), false)
+        assertEquals(true to "ra", avaliacao.varias to avaliacao.ultima())
+        assertEquals(false, Avaliacao("faz3r", "", false, "fazer", listOf("fazer"), false).varias)
+    }
+
     @Test fun `o que se ensina vai sem a pontuacao`() = assertEquals("amanhã", Corretor.nucleo("(amanhã),"))
 
     private val principal = object : Dictionary(TYPE_MAIN, Locale("pt", "BR")) {

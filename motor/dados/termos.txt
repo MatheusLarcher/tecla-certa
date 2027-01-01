@@ -7,8 +7,12 @@ email emails online offline notebook notebooks desktop smartphone smartphones ta
 hardware internet web blog blogs post posts print prints pixel pixels chip chips driver drivers firmware plugin plugins
 feedback deploy commit build branch merge push pull docker kubernetes github gitlab git python javascript typescript java
 json mysql postgres api apis url ip ips led llm gpt chatgpt claude gemini token tokens prompt prompts bug bugs bot bots
+onedrive amazon shopee shein temu olx samsung xiaomi motorola lenovo acer asus dell xbox playstation steam roblox minecraft
+kde gnome debian flutter react node kotlin trello figma canva notion slack erp crm kpi rar html css sql svg png jpg
 dashboard layout layouts frontend backend startup startups marketing streaming podcast podcasts selfie selfies emoji
 emojis widget widgets script scripts cache cookie cookies cursor pendrive roteador hd ssd gpu cpu ram pdf
 resetar* deletar* printar* logar* deslogar* bugar* hackear* escanear* upar* clicar* postar* zipar* startar* setar*
 commitar* debugar* mutar* stalkear* flopar* trollar* tuitar* crashar* bootar* renderizar* reiniciar* atualizar* logar*
 linkar* baixar* travar* digitar* compilar* mapear* parsear* testar* implantar* sincronizar* minimizar* maximizar*
+# Siglas e abreviações do dia a dia, para não virarem outra palavra.
+obs qua qui sex sus oms fmi inss fgts cpf cnpj cep iptu ipva icms iss ipi pis cofins nfe nfse

@@ -24,7 +24,7 @@ class Avaliacao(
     val aprendida: Boolean = false,
 ) {
     /** A troca mexe também no que vem antes da palavra que está sendo digitada, e só entra no espaço. */
-    val varias get() = ' ' in palavra || '\u00a0' in palavra
+    val varias get() = ' ' in palavra || '\u00a0' in palavra || palavra.take(1).any(::eNumero)
 
     /** As do motor corrigem; as do teclado completam a palavra. */
     fun junta(doTeclado: Collection<SuggestedWordInfo>): List<SuggestedWordInfo> {
@@ -38,13 +38,15 @@ class Avaliacao(
         return listOfNotNull(troca).map(::sugestao) + completam.take(antes) + outras.map(::sugestao) + completam.drop(antes)
     }
 
-    /** A que está sendo digitada. */
-    fun ultima() = palavra.takeLastWhile { it != ' ' && it != '\u00a0' }
+    /** A que está sendo digitada. O teclado só começa uma palavra em letra: de "0ra", é "ra". */
+    fun ultima() = palavra.takeLastWhile { it != ' ' && it != '\u00a0' }.dropWhile(::eNumero)
 
     // DICTIONARY_HARDCODED: sem a lixeira do toque longo, que só tira palavra do dicionário do teclado ou um conserto
     private fun sugestao(palavra: String) = SuggestedWordInfo(palavra, "", SuggestedWordInfo.MAX_SCORE,
         SuggestedWordInfo.KIND_CORRECTION, if (aprendida) CONSERTOS else Dictionary.DICTIONARY_HARDCODED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
 }
+
+private fun eNumero(letra: Char) = letra in '0'..'9'
 
 private fun semAcento(texto: String) =
     Normalizer.normalize(texto.lowercase(), Normalizer.Form.NFD).filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }

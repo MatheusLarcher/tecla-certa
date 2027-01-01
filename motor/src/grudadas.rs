@@ -1,10 +1,11 @@
 //! Palavras grudadas por falta do espaço: "vocevai" vira "você vai".
 
-use crate::{INGLES, PESO_DO_ERRO, Parecida, sem_acento};
+use crate::{DE_FORA, INGLES, Parecida, sem_acento};
 use fst::raw::{Fst, Node, Output};
 
 /// Logaritmo do total de palavras contadas nas legendas.
 pub const TOTAL: f64 = 19.87;
+const PESO_DO_ERRO: f64 = 4.5;
 /// Custo de cada espaço que faltou. Alto, para não partir palavra que já está certa: "parada" em "para da".
 const FALTA_ESPACO: f64 = 0.4;
 /// Teclas logo acima da barra: o dedo que ia no espaço pega uma delas. "minhabluz" é "minha luz".
@@ -123,7 +124,7 @@ fn casa(
     if no.is_final() && !palavra.is_empty() {
         let tamanho = palavra.chars().count();
         let giria = DE_MENSAGEM.iter().find(|(g, _)| custo == 0.0 && g == palavra);
-        let vezes = soma.cat(no.final_output()).value();
+        let vezes = Some(soma.cat(no.final_output()).value()).filter(|v| *v < DE_FORA).unwrap_or_default();
         let vezes = giria.map_or(vezes, |g| g.1);
         let curta = tamanho < 4 && giria.is_none() && !CURTAS.contains(&palavra.as_str());
         let vezes = if vezes >= INGLES && tamanho >= 5 { (vezes - INGLES).min(VEZES_DO_INGLES) } else { vezes };

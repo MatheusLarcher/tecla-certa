@@ -13,6 +13,8 @@ use std::{env, error::Error, fs, io, thread};
 
 /// Marca do inglês comum que não existe em português, a mesma do motor.
 const INGLES: u64 = 1 << 40;
+/// Marca do que só aparece nas legendas: nome, ou erro de digitação que elas repetem. Também a do motor.
+const DE_FORA: u64 = 1 << 41;
 /// Vezes que uma palavra aparece nas legendas para contar como comum, também a do motor.
 const COMUM: f64 = 30.0;
 /// Vezes que a palavra precisa aparecer para entrar nos pares, e que o par precisa aparecer para ficar.
@@ -56,7 +58,7 @@ fn android(dicionario: &str, ofensivas: &str, saida: &str) -> Result<(), Box<dyn
     let mapa = Map::new(fs::read(dicionario)?)?;
     let ofensivas = fs::read_to_string(ofensivas)?;
     let ofensivas: HashSet<&str> = ofensivas.lines().collect();
-    let vezes = |valor: u64| (valor & (INGLES - 1)) as f64;
+    let vezes = |valor: u64| if valor >= DE_FORA { 0.0 } else { (valor & (INGLES - 1)) as f64 };
     let mut palavras = Vec::new();
     let mut todas = mapa.stream();
     while let Some((palavra, valor)) = todas.next() {
@@ -86,7 +88,7 @@ fn pares(dicionario: &str, saida: &str) -> Result<(), Box<dyn Error>> {
     let mut palavras = vec![COMECO.to_owned()];
     let mut todas = mapa.stream();
     while let Some((palavra, valor)) = todas.next() {
-        if valor & (INGLES - 1) >= COMUM_NO_PAR {
+        if valor < DE_FORA && valor & (INGLES - 1) >= COMUM_NO_PAR {
             palavras.push(String::from_utf8(palavra.to_vec())?);
         }
     }

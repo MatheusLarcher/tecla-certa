@@ -1,6 +1,6 @@
 //! IA opcional, sem código de rede: o que é enviado, com os dados escondidos, e o que se aceita da resposta.
 
-use crate::{INGLES, Motor, listas, sem_acento};
+use crate::{DE_FORA, INGLES, Motor, listas, sem_acento};
 use std::mem;
 
 pub const MODELO: &str = "claude-haiku-5-5";
@@ -263,6 +263,6 @@ impl Motor {
             || listas::GIRIAS.contains(&p.as_str())
             || self.ensinadas.contem(&p)
             || intocaveis.contains(&p.as_str())
-            || self.dicionario.get(&p).is_some_and(|valor| valor.value() >= INGLES)
+            || self.dicionario.get(&p).is_some_and(|valor| (INGLES..DE_FORA).contains(&valor.value()))
     }
 }

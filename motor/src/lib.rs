@@ -34,24 +34,47 @@ static DICIONARIO: &[u8] = include_bytes!("../dados/palavras.fst");
 static PARES: &[u8] = include_bytes!("../dados/pares.fst");
 /// Marca somada ao valor do inglês comum que não existe em português.
 const INGLES: u64 = 1 << 40;
+/// Marca do que só aparece nas legendas: nome, ou erro de digitação que elas repetem ("iso", "tudi"). Nunca é sugerido.
+const DE_FORA: u64 = 1 << 41;
 
 /// Vantagem que a primeira opção precisa ter para trocar sozinha.
-const FOLGA: f64 = 1.5;
-/// A mesma, para a separação ganhar de uma palavra parecida.
+const FOLGA: f64 = 0.6;
+/// Pontos que ela precisa ter. Abaixo disto, a digitada é tão provável quanto: nome ou palavra de fora.
+const PISO: f64 = 0.0;
+/// A mesma folga, para a separação ganhar de uma palavra parecida.
 const FOLGA_PARA_SEPARAR: f64 = 2.0;
 /// A mesma, para trocar uma palavra que existe só porque ela não combina com a anterior: "te ano", "muita fone".
 const FOLGA_DO_CONTEXTO: f64 = 4.5;
 /// Se a palavra é pouco usada, não ter sido vista ali diz pouco: "um bolão".
-const FOLGA_DA_RARA: f64 = 7.5;
-/// Vezes nas legendas para a falta do par dizer alguma coisa.
+const FOLGA_DA_RARA: f64 = 7.0;
+/// Mas quase ninguém quis escrever "roa" ou "horsa".
+const FOLGA_DA_RARISSIMA: f64 = 6.0;
+/// Vezes nas legendas para a falta do par dizer alguma coisa, e para a palavra não ser raríssima.
 const USADA: u64 = 10_000;
+const RARISSIMA: u64 = 1_000;
+/// Quanto a versão com acento precisa ser mais comum: "maquina" é "máquina".
+const FOLGA_PARA_POR_O_ACENTO: f64 = 1.5;
 /// Se só muda o acento: "ele esta". Em "esta semana" a diferença não chega a isto.
 const FOLGA_DO_ACENTO: f64 = 3.0;
+/// Quem pôs o acento quis pôr: "o mapa dá errado".
+const FOLGA_PARA_TIRAR_O_ACENTO: f64 = 7.0;
+/// Para trocar o que só aparece nas legendas. Menos que isto é nome: "falei com edu".
+const FOLGA_DO_DE_FORA: f64 = 6.0;
+/// Vezes que ele conta, no mínimo: as legendas não trazem os nomes que a pessoa conhece.
+const PISO_DO_DE_FORA: f64 = 150.0;
+/// Para trocar a pouco usada ou de fora, a outra precisa ser parecida: "resets" não é "estes".
+const MAIOR_CUSTO_DA_CONHECIDA: f64 = 1.2;
+/// Quanto outra palavra precisa ganhar da que só muda o acento: "ele fas" é "faz", não "fãs".
+const FOLGA_CONTRA_O_ACENTO: f64 = 5.0;
 /// Para trocar sempre, perto da mesma vizinha, uma palavra que existe: "as menina" (6,0), mas não "mais não" (3,8).
 const FOLGA_DO_CONSERTO: f64 = 4.0;
 /// Palavras de um conserto, com as vizinhas.
 const MAIOR_CONSERTO: usize = 4;
-const PESO_DO_ERRO: f64 = 4.5;
+const PESO_DO_ERRO: f64 = 5.0;
+/// Custo de duas letras fora de ordem, de uma que faltou e, a mais, de errar a primeira.
+const INVERTIDAS: f64 = 0.45;
+const FALTOU: f64 = 0.6;
+const NA_PRIMEIRA: f64 = 0.2;
 const SEM_O_R: f64 = 0.4;
 const MAIOR_PALAVRA: usize = 30;
 /// Letras de várias palavras escritas sem espaço.
@@ -246,6 +269,9 @@ impl Motor {
         if let Some(conserto) = self.consertada(palavra) {
             return conserto.avaliacao();
         }
+        if let Some(certa) = self.sem_o_numero(palavra, inicio_de_frase) {
+            return Avaliacao { troca: Some(certa.clone()), sugestoes: vec![certa], ..Default::default() };
+        }
         if nao_mexe(palavra) {
             return Avaliacao { existe: true, ..Default::default() };
         }
@@ -259,6 +285,23 @@ impl Motor {
             }
         }
         avaliacao
+    }
+
+    /// "0ra" é "pra": o dedo pegou o número logo acima da letra. Só quando dá uma palavra comum: "4am" e "mp3" ficam.
+    fn sem_o_numero(&self, palavra: &str, inicio_de_frase: bool) -> Option<String> {
+        let onde = palavra.find(|c: char| c.is_ascii_digit())?;
+        let letra = FILEIRA_DE_CIMA.chars().nth((palavra.as_bytes()[onde] + 9 - b'0') as usize % 10)?;
+        let digitada = format!("{}{letra}{}", &palavra[..onde], &palavra[onde + 1..]);
+        if digitada.chars().count() < 3 || nao_mexe(&digitada) || self.ensinadas.contem(&palavra.to_lowercase()) {
+            return None;
+        }
+        let digitada = digitada.to_lowercase();
+        let avaliacao = self.decide(&digitada, None);
+        let certa = avaliacao.troca.filter(|t| so_muda_o_acento(&digitada, t)).unwrap_or(digitada);
+        let vezes = self.dicionario.get(&certa).map_or(0, Output::value);
+        let comum = (USADA..INGLES).contains(&vezes) || listas::GIRIAS.contains(&certa.as_str());
+        let maiuscula = palavra.starts_with(char::is_uppercase) || onde == 0 && inicio_de_frase;
+        comum.then(|| if maiuscula { com_maiuscula(&certa) } else { certa })
     }
 
     /// O conserto que vale no fim de `texto`, o de mais palavras primeiro.
@@ -311,7 +354,8 @@ impl Motor {
         let letras = p.chars().count();
         let mut achadas = if letras <= MAIOR_PALAVRA { self.parecidas(p, anterior) } else { Vec::new() };
         let valor = self.dicionario.get(p).map(Output::value);
-        if valor.is_none() && letras >= MENOR_GRUDADA {
+        let existe = valor.is_some_and(|v| v < DE_FORA);
+        if !existe && letras >= MENOR_GRUDADA {
             achadas.extend(grudadas::separa(&self.dicionario, p, |palavra, peso, antes| {
                 self.peso_depois_de(if antes.is_empty() { anterior } else { Some(antes) }, palavra, peso)
             }));
@@ -319,31 +363,38 @@ impl Motor {
             achadas.truncate(3);
         }
         let peso = valor.and_then(peso_de).map(|peso| self.peso_depois_de(anterior, p, peso));
-        // Só falta o acento e a versão com acento é bem mais comum: troca mesmo que a digitada exista (maquina -> máquina).
+        // Só falta o acento e a versão com acento é bem mais comum: troca mesmo que a digitada exista.
         let acentuada = achadas.iter().find(|a| a.palavra != p && a.palavra.chars().map(sem_acento).eq(p.chars()));
+        let outra_ganha = acentuada.is_some_and(|a| achadas[0].pontos - a.pontos >= FOLGA_CONTRA_O_ACENTO);
         let troca = match acentuada {
-            Some(a) if !listas::COM_E_SEM_ACENTO.contains(&p) && peso.is_none_or(|p| a.peso - p >= FOLGA) => Some(a),
-            _ if valor.is_some() => anterior.and(peso).and_then(|peso| {
-                let outra = achadas.iter().find(|a| a.palavra != p)?;
+            Some(a)
+                if !outra_ganha
+                    && !listas::COM_E_SEM_ACENTO.contains(&p)
+                    && peso.is_none_or(|p| a.peso - p >= FOLGA_PARA_POR_O_ACENTO) =>
+            {
+                Some(a)
+            }
+            _ if existe => anterior.and(peso).and_then(|peso| {
+                let outra = melhor(p, &achadas)?;
+                if valor < Some(USADA) && outra.custo() > MAIOR_CUSTO_DA_CONHECIDA {
+                    return None;
+                }
                 let so_acento = outra.palavra.chars().map(sem_acento).eq(p.chars().map(sem_acento));
                 let folga = match valor {
+                    _ if so_acento && p.chars().any(|c| sem_acento(c) != c) => FOLGA_PARA_TIRAR_O_ACENTO,
                     _ if so_acento => FOLGA_DO_ACENTO,
+                    Some(vezes) if vezes < RARISSIMA => FOLGA_DA_RARISSIMA,
                     Some(vezes) if vezes < USADA => FOLGA_DA_RARA,
                     _ => FOLGA_DO_CONTEXTO,
                 };
                 (valor < Some(INGLES) && outra.pontos - peso >= folga).then_some(outra)
             }),
-            _ if letras < 3 => None,
-            _ => match &achadas[..] {
-                // Entre dois jeitos de separar, vale o mais provável: deixar grudado seria pior.
-                [separada, outras @ ..] if separada.palavra.contains(' ') => {
-                    let parecida = outras.iter().find(|a| !a.palavra.contains(' '));
-                    let ganha = parecida.is_none_or(|a| separada.pontos - a.pontos >= FOLGA_PARA_SEPARAR);
-                    (ganha && grudadas::convence(separada.pontos, letras)).then_some(separada)
-                }
-                [primeira, segunda, ..] if primeira.pontos - segunda.pontos < FOLGA => None,
-                todas => todas.first(),
-            },
+            _ if letras < 3 && valor.is_none() => None,
+            _ => melhor(p, &achadas).filter(|a| {
+                let vezes = valor.map(|v| ((v - DE_FORA) as f64).max(PISO_DO_DE_FORA).ln());
+                let perto = a.palavra.contains(' ') || a.custo() <= MAIOR_CUSTO_DA_CONHECIDA;
+                outra_ganha || vezes.is_none_or(|vezes| perto && a.pontos - vezes >= FOLGA_DO_DE_FORA)
+            }),
         };
         Avaliacao {
             existe: valor.is_some(),
@@ -364,7 +415,7 @@ impl Motor {
             if !palavra.starts_with(p.as_bytes()) {
                 break;
             }
-            if valor.value() & (INGLES - 1) >= COMUM {
+            if valor.value() < DE_FORA && valor.value() & (INGLES - 1) >= COMUM {
                 return true;
             }
         }
@@ -384,6 +435,23 @@ impl Motor {
         achadas.truncate(3);
         achadas
     }
+}
+
+/// A que pode entrar sozinha no lugar de `p`, se ganha das outras.
+fn melhor<'a>(p: &str, achadas: &'a [Parecida]) -> Option<&'a Parecida> {
+    let mut outras = achadas.iter().filter(|a| a.palavra != p);
+    let primeira = outras.next()?;
+    let letras = p.chars().count();
+    let ganha = if primeira.palavra.contains(' ') {
+        // Entre dois jeitos de separar, vale o mais provável: deixar grudado seria pior.
+        let parecida = outras.find(|a| !a.palavra.contains(' '));
+        parecida.is_none_or(|a| primeira.pontos - a.pontos >= FOLGA_PARA_SEPARAR)
+            && grudadas::convence(primeira.pontos, letras)
+    } else {
+        let vale = primeira.pontos >= PISO && primeira.palavra.chars().count() > 1;
+        vale && outras.next().is_none_or(|a| primeira.pontos - a.pontos >= FOLGA)
+    };
+    ganha.then_some(primeira)
 }
 
 /// Um conserto achado no texto.
@@ -467,7 +535,7 @@ fn maiuscula_no_meio(palavra: &str) -> bool {
 
 /// Peso de uma palavra que pode ser sugerida.
 fn peso_de(valor: u64) -> Option<f64> {
-    let vezes = valor & (INGLES - 1);
+    let vezes = if valor >= DE_FORA { 0 } else { valor & (INGLES - 1) };
     (vezes > 0).then(|| (vezes as f64).ln())
 }
 
@@ -508,9 +576,12 @@ pub(crate) fn sem_acento(c: char) -> char {
     }
 }
 
+/// Logo abaixo dos números, de 1 a 0.
+const FILEIRA_DE_CIMA: &str = "qwertyuiop";
+
 /// Lugar da letra no teclado ABNT: fileira e coluna.
 fn lugar(c: char) -> Option<(f64, f64)> {
-    [("qwertyuiop", 0.0), ("asdfghjklç", 0.25), ("zxcvbnm", 0.75)].iter().zip(0u8..).find_map(
+    [(FILEIRA_DE_CIMA, 0.0), ("asdfghjklç", 0.25), ("zxcvbnm", 0.75)].iter().zip(0u8..).find_map(
         |((fileira, desvio), y)| fileira.chars().position(|x| x == c).map(|x| (f64::from(y), x as f64 + desvio)),
     )
 }
@@ -558,12 +629,21 @@ struct Parecida {
     pontos: f64,
 }
 
+impl Parecida {
+    /// O das palavras parecidas, não o das separadas.
+    fn custo(&self) -> f64 {
+        (self.peso - self.pontos) / PESO_DO_ERRO
+    }
+}
+
 /// Anda pelo dicionário letra a letra e abandona o ramo assim que o custo passa do teto.
 struct Busca<'a> {
     dicionario: &'a Fst<&'static [u8]>,
     digitada: Vec<char>,
     /// Custo de cada letra Latin-1 no lugar de cada letra digitada.
     trocas: Vec<f64>,
+    /// O mesmo quando as duas do lado estão invertidas: aí o acento não conta.
+    giros: Vec<f64>,
     sobras: Vec<f64>,
     teto: f64,
     /// Uma linha da matriz de distância por letra andada.
@@ -576,20 +656,22 @@ impl<'a> Busca<'a> {
     fn nova(dicionario: &'a Fst<&'static [u8]>, digitada: Vec<char>) -> Self {
         let n = digitada.len();
         let teto = if n <= 3 {
-            0.75
+            1.3
         } else if n <= 5 {
-            1.2
+            1.5
         } else {
-            1.9
+            1.6
         };
         let sobras: Vec<f64> = (0..n).map(|j| custo_da_sobra(&digitada, j)).collect();
-        let trocas = (0..=255u8).flat_map(|c| digitada.iter().map(move |d| custo_da_troca(c.into(), *d))).collect();
+        let trocas: Vec<f64> =
+            (0..=255u8).flat_map(|c| digitada.iter().map(move |d| custo_da_troca(c.into(), *d))).collect();
+        let giros = trocas.iter().map(|t| if *t < INVERTIDAS { 0.0 } else { *t }).collect();
         // Cada letra que falta custa no mínimo 0,4: com 5 a mais o ramo já passou do maior teto.
         let mut linhas = vec![0.0; (n + 6) * (n + 1)];
         for j in 0..n {
             linhas[j + 1] = linhas[j] + sobras[j];
         }
-        Busca { dicionario, digitada, trocas, sobras, teto, linhas, palavra: String::new(), achadas: Vec::new() }
+        Busca { dicionario, digitada, trocas, giros, sobras, teto, linhas, palavra: String::new(), achadas: Vec::new() }
     }
 
     fn desce(&mut self, no: Node, soma: Output, andadas: usize, anterior: char) {
@@ -609,7 +691,7 @@ impl<'a> Busca<'a> {
 
     fn letra(&mut self, c: char, no: Node, soma: Output, andadas: usize, anterior: char) {
         let n = self.digitada.len();
-        let falta = if c == anterior { 0.4 } else { 0.9 };
+        let falta = if c == anterior { 0.4 } else { FALTOU };
         let (feitas, novas) = self.linhas.split_at_mut((andadas + 1) * (n + 1));
         let (acima, linha) = (&feitas[andadas * (n + 1)..], &mut novas[..=n]);
         linha[0] = acima[0] + falta;
@@ -617,15 +699,19 @@ impl<'a> Busca<'a> {
         for j in 1..=n {
             let mut troca = self.trocas[c as usize * n + j - 1];
             if andadas == 0 && j == 1 && troca > 0.4 {
-                troca += 0.4; // a primeira letra raramente sai errada
+                troca += NA_PRIMEIRA;
             }
             let mut custo = (acima[j - 1] + troca).min(acima[j] + falta).min(linha[j - 1] + self.sobras[j - 1]);
-            let invertidas = andadas > 0 && j > 1 && c != anterior;
-            if invertidas && sem_acento(c) == self.digitada[j - 2] && sem_acento(anterior) == self.digitada[j - 1] {
-                custo = custo.min(feitas[(andadas - 1) * (n + 1) + j - 2] + 0.6);
+            if andadas > 0 && j > 1 && c != anterior {
+                let fora_do_lugar = self.giros[c as usize * n + j - 2] + self.giros[anterior as usize * n + j - 1];
+                custo = custo.min(feitas[(andadas - 1) * (n + 1) + j - 2] + INVERTIDAS + fora_do_lugar);
             }
             linha[j] = custo;
             menor = menor.min(custo);
+            if j > 1 {
+                // A letra seguinte ainda pode mostrar que as duas só estão invertidas.
+                menor = menor.min(acima[j - 2] + INVERTIDAS + self.giros[c as usize * n + j - 1]);
+            }
         }
         // "vou compra": na fala o r do infinitivo some.
         let sem_o_r = c == 'r' && n >= 3 && "aeiê".contains(anterior) && andadas == n && acima[n] == 0.0;
@@ -633,6 +719,7 @@ impl<'a> Busca<'a> {
         self.palavra.push(c);
         if no.is_final()
             && custo <= self.teto
+            && andadas + 1 + if n < 8 { 1 } else { 2 } >= n // "depos" não é "os"
             && let Some(peso) = peso_de(soma.cat(no.final_output()).value())
         {
             self.achadas.push(Parecida { palavra: self.palavra.clone(), peso, pontos: peso - PESO_DO_ERRO * custo });

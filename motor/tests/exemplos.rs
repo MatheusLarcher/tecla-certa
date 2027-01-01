@@ -78,6 +78,57 @@ fn a_palavra_anterior_decide() {
 }
 
 #[test]
+fn conserta_palavra_curta_com_as_letras_trocadas_de_lugar() {
+    confere(&[
+        ("acho qeu sim", "acho que sim"),
+        ("tudo bme com ela", "tudo bem com ela"),
+        ("ela nõa foi", "ela não foi"),
+        // Trocadas e com uma delas na tecla do lado.
+        ("ele vne aqui", "ele vem aqui"),
+        ("era roa ser assim", "era pra ser assim"),
+    ]);
+}
+
+#[test]
+fn desconfia_do_erro_que_as_legendas_repetem() {
+    confere(&[
+        ("quero passar iso pra ela", "quero passar isso pra ela"),
+        ("fala cim ela", "fala com ela"),
+        ("pode sef amanha", "pode ser amanhã"),
+        ("com ela nap da", "com ela não da"),
+        ("Tudi certo", "Tudo certo"),
+        ("ele fas tudo", "ele faz tudo"),
+        ("me avisa depos", "me avisa depois"),
+        ("o mapa dá errado", "o mapa dá errado"),
+    ]);
+    let nomes = ["abre o onedrive", "falei com edu", "o reset do led", "pelo sus", "vende na olx", "usa o kde"];
+    confere(&nomes.map(|f| (f, f)));
+}
+
+#[test]
+fn numero_no_lugar_da_letra_de_baixo() {
+    confere(&[
+        ("isso é 0ra ela", "isso é pra ela"),
+        ("vou faz3r agora", "vou fazer agora"),
+        ("T3nho dois. 0ra ela", "Tenho dois. Pra ela"),
+        ("nao sei voc3", "não sei você"),
+    ]);
+    let certas = [
+        "às 4h",
+        "1kg de carne",
+        "em 3d",
+        "o a4 e o mp3",
+        "uma tv 4k",
+        "co2 e h2o",
+        "4am",
+        "são 10h30",
+        "o 2o andar",
+        "a sala b2",
+    ];
+    confere(&certas.map(|f| (f, f)));
+}
+
+#[test]
 fn nao_separa_erro_de_digitacao_nem_palavra_inteira() {
     let motor = Motor::abrir(None);
     let palavras = [
@@ -137,8 +188,8 @@ fn nao_mexe_no_que_esta_certo() {
 
 #[test]
 fn sugere_quando_nao_tem_certeza() {
-    let a = Motor::abrir(None).avaliar("teclaro", false);
-    assert!(!a.existe && a.troca.is_none() && a.sugestoes.contains(&"teclado".into()), "{a:?}");
+    let a = Motor::abrir(None).avaliar("cresa", false);
+    assert!(!a.existe && a.troca.is_none() && a.sugestoes.contains(&"cerca".into()), "{a:?}");
     assert!(a.sugestoes.len() <= 3);
 }
 
@@ -212,8 +263,8 @@ fn lembra_do_conserto() {
     let mut motor = Motor::abrir(None);
     assert!(motor.aprende("larhcer", "falei com o Larcher"));
     assert!(motor.aprende("cnpg", "o CNPJ"));
-    assert!(motor.aprende("Querp", "Quero"), "a maiúscula do começo da frase não é da palavra");
-    assert_eq!(digita(&motor, "o larhcer tem cnpg querp"), "o Larcher tem CNPJ quero");
+    assert!(motor.aprende("Quexk", "Quero"), "a maiúscula do começo da frase não é da palavra");
+    assert_eq!(digita(&motor, "o larhcer tem cnpg quexk"), "o Larcher tem CNPJ quero");
     assert_eq!(digita(&motor, "Larhcer veio"), "Larcher veio");
     assert!(motor.aprende("larhcer", "o larcher"), "o conserto mais novo vale");
     assert!(motor.avaliar("larhcer", false).aprendida);

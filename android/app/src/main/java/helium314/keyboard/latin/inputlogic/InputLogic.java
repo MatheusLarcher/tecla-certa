@@ -2120,6 +2120,10 @@ public final class InputLogic {
         final String velha = palavra.getPalavra() + palavra.getDepois();
         final String nova = palavra.getTroca() + palavra.getDepois();
         if (!troca(velha, nova)) return false;
+        if (mWordComposer.isComposingWord()) { // "0ra" e "pra" acabam igual: sem isto o espaço apagaria o "ra"
+            mConnection.finishComposingText();
+            resetComposingState(true);
+        }
         mLastComposedWord = new LastComposedWord(new ArrayList<>(), null, velha, nova, Constants.STRING_SPACE,
                 NgramContext.EMPTY_PREV_WORDS_INFO, CapsMode.OFF);
         return true;
