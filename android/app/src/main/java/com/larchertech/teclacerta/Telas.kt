@@ -150,7 +150,7 @@ fun createCorretorSettings(context: Context) = listOf(
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                                 Text(palavra.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 DeleteButton {
-                                    if (palavra.certa == null) Motor.esquece(palavra.errada) else Motor.esqueceConserto(palavra.errada, palavra.certa)
+                                    if (palavra.certa == null) Motor.esquece(palavra.errada) else Motor.esqueceConserto(palavra.errada)
                                     palavras = ensinadas()
                                 }
                             }

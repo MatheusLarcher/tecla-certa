@@ -217,8 +217,77 @@ fn lembra_do_conserto() {
     assert_eq!(digita(&motor, "Larhcer veio"), "Larcher veio");
     assert!(motor.aprende("larhcer", "o larcher"), "o conserto mais novo vale");
     assert!(motor.avaliar("larhcer", false).aprendida);
-    assert!(motor.esquece_conserto("Larhcer", "larcher"));
+    assert!(!motor.aprende("larcher", "o larchera"), "quem entra num conserto está certa");
+    assert_eq!(motor.recusa("o Larhcer", true), Some(true), "excluiu na barra");
     assert!(!motor.avaliar("larhcer", false).aprendida);
+}
+
+/// A IA trocou `velho` por `novo` em `frase`, já corrigida, no lugar do `_`.
+fn ia_troca(motor: &mut Motor, frase: &str, velho: &str, novo: &str) -> Option<String> {
+    let (antes, depois) = frase.split_once('_').unwrap();
+    motor.aprende_da_ia(antes, velho, novo, depois)
+}
+
+#[test]
+fn lembra_do_que_a_ia_corrigiu() {
+    let mut motor = Motor::abrir(None);
+    for (frase, velho, novo, digitada, certa) in [
+        ("comprei _ ontem", "xilofrego", "xilofone", "o xilofrego novo", "o xilofone novo"),
+        ("_ chegou", "Xilofrega", "Xilofona", "a xilofrega veio", "a xilofona veio"),
+        ("as _ vieram", "menina", "meninas", "falei com As menina hoje", "falei com As meninas hoje"),
+        ("está _ bem agora", "todo", "tudo", "Todo bem com você", "Tudo bem com você"),
+        ("vem _ agora", "com migo", "comigo", "fica com migo hoje", "fica comigo hoje"),
+        ("fui na festa _ não deu", "mais", "mas", "foi a festa mais não gostei", "foi a festa mas não gostei"),
+    ] {
+        assert!(ia_troca(&mut motor, frase, velho, novo).is_some(), "{frase}");
+        assert_eq!(digita(&motor, digitada), certa);
+    }
+}
+
+#[test]
+fn a_ia_nao_ensina_a_trocar_palavra_que_existe_em_qualquer_frase() {
+    let mut motor = Motor::abrir(None);
+    ia_troca(&mut motor, "eu queria _ não deu", "mais", "mas");
+    ia_troca(&mut motor, "foi embora _ estava triste", "por que", "porque");
+    ia_troca(&mut motor, "as _ vieram", "menina", "meninas");
+    for certa in ["eu queria mais dinheiro", "quero mais", "por que você foi", "a menina chegou", "não quero mais não"]
+    {
+        assert_eq!(digita(&motor, certa), certa);
+    }
+    assert_eq!(ia_troca(&mut motor, "_", "mais", "mas"), None, "sem vizinha não dá para saber");
+    assert_eq!(ia_troca(&mut motor, "queria _", "mais", "mas"), None, "'queria mais' é comum");
+    assert_eq!(ia_troca(&mut motor, "o _ dele", "xilofrego", "x1"), None, "não é palavra");
+}
+
+#[test]
+fn apagar_duas_vezes_tira_do_aprendizado() {
+    let mut motor = Motor::abrir(None);
+    ia_troca(&mut motor, "o _ dele", "xilofrego", "xilofone");
+    ia_troca(&mut motor, "as _ vieram", "menina", "meninas");
+    assert_eq!(motor.recusa("vi a menina", false), None, "não foi conserto");
+    for (digitada, trocada) in [("o xilofrego ", "o xilofone "), ("as menina ", "as meninas ")] {
+        assert_eq!(motor.recusa(digitada.trim_end(), false), Some(false));
+        assert_eq!(digita(&motor, digitada), trocada, "a primeira pode ter sido sem querer");
+        assert_eq!(motor.recusa(digitada.trim_end(), false), Some(true));
+        assert_eq!(motor.recusa(digitada.trim_end(), false), None);
+    }
+    assert!(!motor.avaliar("xilofrego", false).aprendida);
+    assert_eq!(motor.consertos.lista().count(), 0);
+
+    assert_eq!(ia_troca(&mut motor, "o _ dele", "xilofrego", "xilofone"), None, "a IA não ensina de novo");
+    assert!(motor.filtrar("o xilofrego dele", "o xilofone dele", &[]).trocas.is_empty(), "nem troca");
+    assert!(motor.filtrar("vi as menina hoje", "vi as meninas hoje", &[]).trocas.is_empty());
+    assert!(motor.aprende("xilofrego", "o xilofone"), "a pessoa pode ensinar de novo");
+    assert!(motor.avaliar("xilofrego", false).aprendida);
+}
+
+#[test]
+fn desfazer_a_ia_esquece_o_que_ela_ensinou() {
+    let mut motor = Motor::abrir(None);
+    let errada = ia_troca(&mut motor, "as _ vieram", "menina", "meninas").unwrap();
+    motor.consertos.esquecer(&errada).unwrap();
+    assert_eq!(digita(&motor, "as menina vieram"), "as menina vieram");
+    assert!(ia_troca(&mut motor, "as _ vieram", "menina", "meninas").is_some(), "não é recusa");
 }
 
 #[test]
@@ -246,5 +315,9 @@ fn conserto_fica_gravado_ao_lado_das_ensinadas() {
     assert!(Motor::abrir(Some(&arquivo)).aprende("larhcer", "o Larcher"));
     let motor = Motor::abrir(Some(&arquivo));
     assert_eq!(motor.consertos.lista().collect::<Vec<_>>(), [("larhcer", "Larcher")]);
+    for saiu in [false, true] {
+        assert_eq!(Motor::abrir(Some(&arquivo)).recusa("o larhcer", false), Some(saiu), "a conta não recomeça");
+    }
+    assert_eq!(Motor::abrir(Some(&arquivo)).consertos.lista().count(), 0);
     fs::remove_dir_all(pasta).unwrap();
 }

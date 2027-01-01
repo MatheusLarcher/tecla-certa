@@ -41,11 +41,14 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
         override fun toString() = "$velho → $novo"
     }
 
-    private class Desfaz(val nova: String, val original: String, val velhas: Set<String>)
+    private class Desfaz(val nova: String, val original: String, val velhas: Set<String>) {
+        /** O que o corretor aprendeu com estas trocas. */
+        var aprendidas = emptyList<String>()
+    }
 
     /** Troca o começo da frase, [de], por [para], assim que der. [ja]: a pessoa pediu, e não espera ela terminar a palavra. */
     private class Mudar(val de: String, val para: String, val ja: Boolean, val aviso: String? = null,
-                        val desfaz: Desfaz? = null, val sugestoes: List<Mudanca> = emptyList()) {
+                        val desfaz: Desfaz? = null, val sugestoes: List<Mudanca> = emptyList(), val trocas: List<Mudanca> = emptyList()) {
         val desde = SystemClock.uptimeMillis()
     }
 
@@ -101,6 +104,11 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
         if (!sozinha()) return
         relogio.postDelayed(naPausa, PAUSA)
         if (espaco && palavras(frase) >= palavras(enviada) + PALAVRAS) pede(false)
+    }
+
+    /** A pessoa desfez uma troca do corretor: nesta frase a IA também não mexe nela. */
+    fun deixa(palavras: String) {
+        desfeitas += palavras.lowercase().split(' ', '\u00a0')
     }
 
     /** O botão da barra: desfaz a última troca da IA; senão, corrige a seleção ou a frase. */
@@ -161,7 +169,7 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
             }
             if (pediram) cala()
             quandoDer(Mudar(frase, nova, false, aviso(trocas), Desfaz(nova, frase, velhas(trocas)).takeIf { trocas.isNotEmpty() },
-                sugestoes.map { s -> s.anda(trocas.filter { it.inicio < s.inicio }.sumOf { it.novo.length - (it.fim - it.inicio) }) }.takeLast(3)))
+                sugestoes.map { s -> s.anda(trocas.filter { it.inicio < s.inicio }.sumOf { it.novo.length - (it.fim - it.inicio) }) }.takeLast(3), trocas))
         }
     }
 
@@ -196,6 +204,16 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
     private fun aplica(frase: String, trocas: List<Mudanca>) =
         trocas.foldRight(frase) { t, texto -> texto.replaceRange(t.inicio, t.fim, t.novo) }
 
+    /** O que a IA corrigiu uma vez o corretor passa a corrigir sozinho. Devolve o que ele aprendeu a trocar. */
+    private fun aprende(nova: String, trocas: List<Mudanca>): List<String> {
+        var andou = 0
+        return trocas.map {
+            val inicio = it.inicio + andou
+            andou += it.novo.length - (it.fim - it.inicio)
+            Motor.aprendeDaIa(nova.substring(0, inicio), it.velho, it.novo, nova.substring(inicio + it.novo.length))
+        }.filter { it.isNotEmpty() }
+    }
+
     private fun aviso(trocas: List<Mudanca>) =
         if (trocas.isEmpty()) null else teclado.getString(R.string.tc_ia_trocou, trocas.takeLast(4).joinToString(", "))
 
@@ -224,6 +242,8 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
         if (m.de != m.para) {
             if (!logica.troca(frase, m.para + frase.substring(m.de.length))) return
             if (logica.composingLength == 0) teclado.mHandler.postResumeSuggestions(false)
+            val aprendidas = aprende(m.para + frase.substring(m.de.length), m.trocas)
+            m.desfaz?.aprendidas = aprendidas
         }
         if (frase.length == m.de.length) {
             enviada = m.para
@@ -251,6 +271,7 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
         esqueceDesfazer()
         sugestoes = null
         desfeitas += volta.velhas
+        volta.aprendidas.forEach { Motor.esqueceConserto(it) }
         quandoDer(Mudar(volta.nova, volta.original, true, texto(R.string.tc_ia_desfeita)))
     }
 
@@ -268,6 +289,7 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
             comeco = inicio
             enviada = nova
             val volta = Desfaz(nova, selecao, velhas(trocas))
+            volta.aprendidas = aprende(nova, trocas)
             cala()
             ofereceDesfazer(aviso(trocas)!!, volta)
         }
@@ -283,7 +305,7 @@ class Ia(private val teclado: LatinIME, private val logica: InputLogic) {
         teclado.barraDeSugestoes()?.mostraRecado(lista.map { it.toString() }, null) { i ->
             val m = lista[i]
             cala()
-            quandoDer(Mudar(frase, frase.replaceRange(m.inicio, m.fim, m.novo), true))
+            quandoDer(Mudar(frase, frase.replaceRange(m.inicio, m.fim, m.novo), true, trocas = listOf(m)))
         }
     }
 

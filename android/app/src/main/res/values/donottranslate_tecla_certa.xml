@@ -8,6 +8,8 @@
     <string name="tc_ia_desfazer">%s. Desfazer</string>
     <string name="tc_ver">Ver</string>
     <string name="tc_ensinou">“%s” não será mais trocada</string>
+    <!-- A pessoa apagou duas vezes a mesma troca aprendida: “xcel” não vira mais “Excel” -->
+    <string name="tc_esqueceu">“%1$s” não vira mais “%2$s”</string>
     <string name="tc_corretor_ligado">Corretor ligado</string>
     <string name="tc_corretor_desligado">Corretor desligado</string>
     <string name="tc_ia_trocou">IA: %s</string>
@@ -103,7 +105,7 @@
         <item quantity="one">%d palavra</item>
         <item quantity="other">%d palavras</item>
     </plurals>
-    <string name="tc_palavras_ajuda">Quando o corretor trocar uma palavra que estava certa, toque em apagar logo depois: ele desfaz. Se você desfizer a mesma troca outra vez, ele aprende.\n\nQuando você apagar uma palavra que não existe e escrever outra no lugar, ele passa a fazer essa troca sozinho.</string>
+    <string name="tc_palavras_ajuda">Quando o corretor trocar uma palavra que estava certa, toque em apagar logo depois: ele desfaz. Se você desfizer a mesma troca outra vez, ele aprende.\n\nQuando você apagar uma palavra que não existe e escrever outra no lugar, ele passa a fazer essa troca sozinho. O que a IA corrige ele também aprende.\n\nPara ele esquecer uma troca, apague duas vezes o que ele colocou ou exclua aqui.</string>
     <string name="tc_parados">Apps sem corretor</string>
     <string name="tc_parados_nenhum">Nenhum</string>
     <plurals name="tc_parados_quantos">

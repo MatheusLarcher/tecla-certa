@@ -138,6 +138,9 @@ public final class InputLogic {
     /** Tecla Certa: como a palavra estava cada vez que a pessoa começou a apagá-la. */
     private final LinkedHashSet<String> mApagadas = new LinkedHashSet<>();
     private boolean mApagando = false;
+    /** Tecla Certa: o último conserto que entrou: o texto até a palavra digitada, e a que ficou no lugar dela. */
+    private String mAntesDoConserto = null;
+    private String mConsertada = null;
     /** Tecla Certa: onde a pontuação foi colada na palavra. Se a pessoa a apagar e puser de novo solta, fica solta. */
     private int mColadaEm = Constants.NOT_A_CURSOR_POSITION;
 
@@ -1191,7 +1194,9 @@ public final class InputLogic {
                     && (codePoint == Constants.CODE_SPACE || !corrigeEmPortugues())) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
                         : StringUtils.newSingleCodePointString(codePoint);
-                commitCurrentAutoCorrection(settingsValues, separator, handler);
+                if (codePoint != Constants.CODE_SPACE || !trocaVarias(settingsValues)) {
+                    commitCurrentAutoCorrection(settingsValues, separator, handler);
+                }
                 inputTransaction.setDidAutoCorrect();
             } else {
                 commitTyped(settingsValues, StringUtils.newSingleCodePointString(codePoint));
@@ -2002,7 +2007,10 @@ public final class InputLogic {
         mConnection.deleteTextBeforeCursor(deleteLength);
         if (corrigeEmPortugues()) {
             final String digitada = Corretor.nucleo(originallyTypedWord.toString());
-            if (Motor.desfeita(digitada, Corretor.nucleo(committedWordString))) mLatinIME.avisaQueEnsinou(digitada);
+            mLatinIME.avisaQueDesfez(digitada);
+            mConsertada = null;
+            if (!recusaConserto(mConnection.antesDaPalavra() + originallyTypedWord, digitada, Corretor.nucleo(committedWordString))
+                    && Motor.desfeita(digitada, Corretor.nucleo(committedWordString))) mLatinIME.avisaQueEnsinou(digitada);
         }
         if (!TextUtils.isEmpty(committedWord)) {
             unlearnWord(committedWordString, inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.REVERT);
@@ -2072,14 +2080,49 @@ public final class InputLogic {
     /** Tecla Certa: a pessoa apagou o que digitou e escreveu `nova` no lugar. Se era conserto, ele passa a valer sempre. */
     private void aprendeConserto(final SettingsValues settingsValues, final String nova) {
         if (settingsValues.mAutoCorrectEnabled && !settingsValues.mIncognitoModeEnabled && corrigeEmPortugues()) {
+            // apagou tudo o que o conserto pôs e escreveu outra palavra: é como desfazer
+            if (mConsertada != null && mApagadas.contains(mConsertada) && !mConsertada.equals(nova)) {
+                recusaConserto(mAntesDoConserto, Corretor.nucleo(mAntesDoConserto.substring(mAntesDoConserto.lastIndexOf(' ') + 1)), mConsertada);
+                mConsertada = null;
+            }
             for (final String apagada : mApagadas) Motor.aprende(Corretor.nucleo(apagada), mConnection.antesDaPalavra() + nova);
         }
         esqueceApagadas();
     }
 
     /** Tecla Certa: a pessoa excluiu na barra a palavra que entraria no lugar da que está digitando. */
-    public boolean esqueceConserto(final String certa) {
-        return corrigeEmPortugues() && Motor.esqueceConserto(Corretor.nucleo(mWordComposer.getTypedWord()), certa);
+    public boolean excluiConserto(final String certa) {
+        if (!corrigeEmPortugues()) return false;
+        final String texto = mConnection.antesDaPalavra() + mWordComposer.getTypedWord();
+        final Avaliacao palavra = Corretor.avalia(texto);
+        if (palavra == null || !palavra.getAprendida() || !certa.equalsIgnoreCase(palavra.getTroca())) return false;
+        return Motor.recusa(texto, true) != Motor.NAO_ERA_CONSERTO;
+    }
+
+    /** Tecla Certa: a pessoa apagou o que entrou no lugar do fim de `texto`. Devolve se era um conserto. */
+    private boolean recusaConserto(final String texto, final String digitada, final String trocada) {
+        final int recusa = Motor.recusa(texto, false);
+        if (recusa == Motor.SAIU) mLatinIME.avisaQueEsqueceu(digitada, trocada);
+        return recusa != Motor.NAO_ERA_CONSERTO;
+    }
+
+    /** Tecla Certa: o conserto que mexe também na palavra de antes: "com migo". A que está sendo digitada entra junto. */
+    private boolean trocaVarias(final SettingsValues settingsValues) {
+        if (!corrigeEmPortugues() || mWordComposer.isBatchMode() || mWordComposer.retomadaIntacta()) return false;
+        final String digitada = mWordComposer.getTypedWord();
+        final Avaliacao palavras = Corretor.avalia(mConnection.antesDaPalavra() + digitada);
+        if (palavras == null || !palavras.getVarias() || palavras.getTroca() == null) return false;
+        aprendeConserto(settingsValues, digitada);
+        return trocaNoEspaco(palavras);
+    }
+
+    private boolean trocaNoEspaco(final Avaliacao palavra) {
+        final String velha = palavra.getPalavra() + palavra.getDepois();
+        final String nova = palavra.getTroca() + palavra.getDepois();
+        if (!troca(velha, nova)) return false;
+        mLastComposedWord = new LastComposedWord(new ArrayList<>(), null, velha, nova, Constants.STRING_SPACE,
+                NgramContext.EMPTY_PREV_WORDS_INFO, CapsMode.OFF);
+        return true;
     }
 
     /** Tecla Certa: em "oi ," o espaço sai, e a vírgula cola na palavra. O espaço de depois entra com a próxima letra. */
@@ -2109,13 +2152,7 @@ public final class InputLogic {
         final Avaliacao palavra = Corretor.avalia(mConnection.antesDaPalavra());
         if (palavra == null || palavra.getTroca() == null || palavra.getDepois().isEmpty()) return false;
         // só a que acabou de ser digitada: a que já estava ali, ou que a pessoa escolheu na barra, fica como está
-        if (!palavra.getPalavra().equals(mLastComposedWord.mTypedWord)) return false;
-        final String velha = palavra.getPalavra() + palavra.getDepois();
-        final String nova = palavra.getTroca() + palavra.getDepois();
-        if (!troca(velha, nova)) return false;
-        mLastComposedWord = new LastComposedWord(new ArrayList<>(), null, velha, nova, Constants.STRING_SPACE,
-                NgramContext.EMPTY_PREV_WORDS_INFO, CapsMode.OFF);
-        return true;
+        return palavra.ultima().equals(mLastComposedWord.mTypedWord) && trocaNoEspaco(palavra);
     }
 
     /**
@@ -2540,8 +2577,11 @@ public final class InputLogic {
         final String stringToCommit = (autoCorrectionOrNull != null) ? autoCorrectionOrNull.mWord : typedWord;
         if (stringToCommit != null) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
+            final String antes = mConnection.antesDaPalavra() + typedWord;
             commitChosenWord(settingsValues, stringToCommit, LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator);
             if (!typedWord.equals(stringToCommit)) {
+                mAntesDoConserto = antes; // se não foi um conserto que trocou, o motor não acha o que recusar
+                mConsertada = stringToCommit;
                 // This will make the correction flash for a short while as a visual clue
                 // to the user that auto-correction happened. It has no other effect; in particular
                 // note that this won't affect the text inside the text field AT ALL: it only makes

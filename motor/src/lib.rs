@@ -17,6 +17,7 @@ pub use ensinadas::Ensinadas;
 
 use consertos::Consertos;
 use contexto::Contexto;
+use grudadas::TOTAL;
 
 use fst::raw::{Fst, Node, Output};
 use fst::{IntoStreamer, Streamer};
@@ -46,6 +47,10 @@ const FOLGA_DA_RARA: f64 = 7.5;
 const USADA: u64 = 10_000;
 /// Se só muda o acento: "ele esta". Em "esta semana" a diferença não chega a isto.
 const FOLGA_DO_ACENTO: f64 = 3.0;
+/// Para trocar sempre, perto da mesma vizinha, uma palavra que existe: "as menina" (6,0), mas não "mais não" (3,8).
+const FOLGA_DO_CONSERTO: f64 = 4.0;
+/// Palavras de um conserto, com as vizinhas.
+const MAIOR_CONSERTO: usize = 4;
 const PESO_DO_ERRO: f64 = 4.5;
 const SEM_O_R: f64 = 0.4;
 const MAIOR_PALAVRA: usize = 30;
@@ -54,6 +59,8 @@ const MENOR_GRUDADA: usize = 4;
 const MAIOR_GRUDADA: usize = 60;
 /// Vezes que uma palavra aparece nas legendas para contar como comum.
 const COMUM: u64 = 30;
+/// O Chrome põe o segundo no fim da linha.
+const ESPACOS: [char; 2] = [' ', '\u{a0}'];
 const ABRE: &[char] = &['(', '[', '{', '"', '\'', '“', '‘', '«', '¿', '¡', '*', '_', '~', '—', '–'];
 const FECHA: &[char] = &['.', ',', ';', ':', '!', '?', '…', ')', ']', '}', '"', '\'', '”', '’', '»', '*', '_', '~'];
 
@@ -72,6 +79,7 @@ pub struct Avaliacao {
 }
 
 /// A palavra que termina no cursor. `inicio` e `fim` contam letras do texto; a pontuação colada fica de fora.
+/// Num conserto podem ser várias: "com migo".
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trecho {
     pub inicio: usize,
@@ -106,14 +114,12 @@ impl Motor {
     /// A pessoa apagou uma palavra e fechou outra, a que termina `texto`. Se a apagada não existe e a outra é o conserto
     /// dela, a troca passa a valer sempre. Devolve se aprendeu.
     pub fn aprende(&mut self, apagada: &str, texto: &str) -> bool {
-        let Some(trecho) = self.avaliar_texto(texto) else { return false };
-        let letras: Vec<char> = texto.chars().collect();
-        let digitada: String = letras[trecho.inicio..trecho.fim].iter().collect();
-        let mut certa = trecho.avaliacao.troca.unwrap_or(digitada);
+        let Some((resto, digitada)) = ultima(texto) else { return false };
+        let comeca = comeca_frase(resto);
+        let avaliacao = self.avaliar_depois_de(contexto::anterior(resto, comeca).as_deref(), digitada, comeca);
+        let mut certa = avaliacao.troca.unwrap_or(digitada.to_owned());
         let toda_maiuscula = |p: &str| p.chars().count() > 1 && !p.chars().any(char::is_lowercase);
-        let so_a_inicial = !certa.chars().skip(1).any(char::is_uppercase);
-        let comeca = comeca_frase(&letras[..trecho.inicio].iter().collect::<String>());
-        if comeca && so_a_inicial || toda_maiuscula(apagada) && toda_maiuscula(&certa) {
+        if comeca && !maiuscula_no_meio(&certa) || toda_maiuscula(apagada) && toda_maiuscula(&certa) {
             certa = certa.to_lowercase();
         }
         let errada = apagada.to_lowercase();
@@ -124,32 +130,72 @@ impl Motor {
         true
     }
 
+    /// `palavra` em minúsculas.
+    fn conhecida(&self, palavra: &str) -> bool {
+        self.dicionario.get(palavra).is_some()
+            || self.ensinadas.contem(palavra)
+            || listas::GIRIAS.contains(&palavra)
+            || listas::COLOQUIAIS.contains(&palavra)
+            || self.consertos.lista().any(|(_, certa)| certa.to_lowercase() == palavra)
+    }
+
     /// `errada` em minúsculas. Quem apaga também muda de ideia: "obrigadao" e "valeu" não é conserto.
     fn e_conserto(&self, errada: &str, certa: &str) -> bool {
         let (e, c) = (ia::simples(errada), ia::simples(certa));
-        let conhecida = self.dicionario.get(errada).is_some()
-            || self.ensinadas.contem(errada)
-            || listas::GIRIAS.contains(&errada)
-            || listas::COLOQUIAIS.contains(&errada);
         let sozinho = self.sem_as_ensinadas(errada, None).troca;
         e.len() >= 3
             && errada.chars().all(char::is_alphabetic)
             && certa.chars().all(|c| c.is_alphabetic() || " -'".contains(c))
-            && !conhecida
+            && !self.conhecida(errada)
             && errada != certa.to_lowercase()
             && sozinho.is_none_or(|troca| troca != certa && !so_muda_o_acento(errada, &troca))
             && !(e.starts_with(&c) && e.len() - c.len() >= 2) // "minhacasa", "minha": falta a outra metade
             && ia::letras_diferentes(&e, &c) * 2 <= e.len().max(c.len())
     }
 
-    /// A pessoa excluiu na barra a palavra `certa`, que entraria no lugar de `errada`. Se era um conserto.
-    pub fn esquece_conserto(&mut self, errada: &str, certa: &str) -> bool {
-        let errada = errada.to_lowercase();
-        let era = self.consertos.certa(&errada).is_some_and(|c| c.to_lowercase() == certa.to_lowercase());
-        if era {
-            let _ = self.consertos.esquecer(&errada); // sem gravar, vale até fechar
+    /// A IA trocou `velho` por `novo`, entre `antes` e `depois`, que já estão corrigidos. A troca passa a valer sempre: a de
+    /// palavra que não existe, em qualquer lugar; a de palavra que existe, só ao lado da mesma vizinha, ou das duas quando
+    /// uma não basta: "as menina" nunca está certo, e "queria mais" quase sempre está. Devolve o que aprendeu a trocar.
+    pub fn aprende_da_ia(&mut self, antes: &str, velho: &str, novo: &str, depois: &str) -> Option<String> {
+        let errada = velho.to_lowercase();
+        let existe = errada.chars().count() < 3 || errada.split(' ').all(|p| self.conhecida(p));
+        if !existe && self.sem_as_ensinadas(&errada, None).troca.is_some_and(|t| t == novo.to_lowercase()) {
+            return None; // já troca sem ajuda
         }
-        era
+        let (errada, certa) = consertos_possiveis(antes, velho, novo, depois).into_iter().find(|(errada, certa)| {
+            let vizinhas = errada.split(' ').count() - velho.split(' ').count();
+            let sozinha = vizinhas == 0 && !velho.contains(' ');
+            !existe || vizinhas == 2 || !sozinha && self.chance(certa) - self.chance(errada) >= FOLGA_DO_CONSERTO
+        })?;
+        if self.consertos.certa(&errada).is_some() || self.consertos.recusado(&errada, &certa) {
+            return None;
+        }
+        let _ = self.consertos.lembrar(errada.clone(), certa); // sem gravar, vale até fechar
+        Some(errada)
+    }
+
+    /// A pessoa já recusou esta troca da IA.
+    fn recusou(&self, antes: &str, velho: &str, novo: &str, depois: &str) -> bool {
+        consertos_possiveis(antes, velho, novo, depois).iter().any(|(e, c)| self.consertos.recusado(e, c))
+    }
+
+    /// Logaritmo da chance de ver estas palavras, em minúsculas, uma depois da outra.
+    fn chance(&self, frase: &str) -> f64 {
+        let mut anterior = None;
+        let mut soma = 0.0;
+        for palavra in frase.to_lowercase().split(' ') {
+            let peso = self.dicionario.get(palavra).and_then(|v| peso_de(v.value())).unwrap_or(0.0);
+            soma += self.peso_depois_de(anterior.as_deref(), palavra, peso) - TOTAL;
+            anterior = Some(palavra.to_owned());
+        }
+        soma
+    }
+
+    /// A pessoa apagou o que um conserto pôs no lugar do fim de `texto`. Na segunda vez ele sai do aprendizado; `de_vez`, já
+    /// na primeira. Devolve se saiu, ou nada se não era conserto.
+    pub fn recusa(&mut self, texto: &str, de_vez: bool) -> Option<bool> {
+        let errada = self.consertada(texto)?.errada;
+        Some(self.consertos.recusar(&errada, de_vez).unwrap_or(de_vez)) // sem gravar, vale até fechar
     }
 
     /// A pessoa apagou logo depois da troca. Ensina só na segunda vez, porque na primeira ela pode ter querido apagar o
@@ -177,12 +223,10 @@ impl Motor {
 
     /// Avalia a palavra que termina no cursor, dado o texto antes dele.
     pub fn avaliar_texto(&self, antes: &str) -> Option<Trecho> {
-        let ficha = antes.rsplit(char::is_whitespace).next()?.trim_start_matches(ABRE);
-        let nucleo = ficha.trim_end_matches(FECHA);
-        if nucleo.is_empty() {
-            return None;
+        if let Some(c) = self.consertada(antes) {
+            return Some(Trecho { inicio: c.inicio, fim: c.fim, avaliacao: c.avaliacao() });
         }
-        let resto = &antes[..antes.len() - ficha.len()];
+        let (resto, nucleo) = ultima(antes)?;
         let inicio = resto.chars().count();
         let comeca = comeca_frase(resto);
         let anterior = contexto::anterior(resto, comeca);
@@ -199,13 +243,8 @@ impl Motor {
     }
 
     fn avaliar_depois_de(&self, anterior: Option<&str>, palavra: &str, inicio_de_frase: bool) -> Avaliacao {
-        if let Some(certa) = self.consertada(palavra) {
-            return Avaliacao {
-                troca: Some(certa.clone()),
-                sugestoes: vec![certa],
-                aprendida: true,
-                ..Default::default()
-            };
+        if let Some(conserto) = self.consertada(palavra) {
+            return conserto.avaliacao();
         }
         if nao_mexe(palavra) {
             return Avaliacao { existe: true, ..Default::default() };
@@ -222,13 +261,35 @@ impl Motor {
         avaliacao
     }
 
-    fn consertada(&self, palavra: &str) -> Option<String> {
-        let p = palavra.to_lowercase();
-        let certa = self.consertos.certa(&p).filter(|_| !self.ensinadas.contem(&p))?;
-        if palavra.chars().skip(1).any(char::is_uppercase) {
-            return None;
-        }
-        Some(if palavra.starts_with(char::is_uppercase) { com_maiuscula(certa) } else { certa.to_owned() })
+    /// O conserto que vale no fim de `texto`, o de mais palavras primeiro.
+    fn consertada(&self, texto: &str) -> Option<Consertada> {
+        let texto = texto.trim_end_matches(FECHA);
+        let comecos = comecos(texto);
+        comecos.iter().rev().find_map(|comeco| {
+            let digitadas: Vec<&str> = texto[*comeco..].split(ESPACOS).collect();
+            let errada = digitadas.join(" ").to_lowercase();
+            let (velhas, certa) = (errada.split(' ').collect::<Vec<_>>(), self.consertos.certa(&errada)?);
+            let novas: Vec<&str> = certa.split(' ').collect();
+            // As vizinhas ficam como a pessoa escreveu.
+            let igual = |(v, n): &(&&str, &&str)| **v == n.to_lowercase();
+            let menor = velhas.len().min(novas.len());
+            let antes = velhas.iter().zip(&novas).take(menor - 1).take_while(igual).count();
+            let depois = velhas.iter().rev().zip(novas.iter().rev()).take(menor - 1 - antes).take_while(igual).count();
+            let fim = velhas.len() - depois;
+            let mexe = digitadas[antes..fim].iter().all(|p| !maiuscula_no_meio(p));
+            if !mexe || velhas[antes..fim].iter().any(|p| self.ensinadas.contem(p)) {
+                return None;
+            }
+            let mut troca = novas[antes..novas.len() - depois].join(" ");
+            if digitadas[antes].starts_with(char::is_uppercase) {
+                troca = com_maiuscula(&troca);
+            }
+            for vizinha in &digitadas[fim..] {
+                troca = troca + " " + vizinha;
+            }
+            let inicio = texto[..comecos[velhas.len() - 1 - antes]].chars().count();
+            Some(Consertada { inicio, fim: texto.chars().count(), troca, errada })
+        })
     }
 
     /// `p` em minúsculas.
@@ -323,6 +384,85 @@ impl Motor {
         achadas.truncate(3);
         achadas
     }
+}
+
+/// Um conserto achado no texto.
+struct Consertada {
+    inicio: usize,
+    fim: usize,
+    troca: String,
+    errada: String,
+}
+
+impl Consertada {
+    fn avaliacao(self) -> Avaliacao {
+        let sugestoes = vec![self.troca.clone()];
+        Avaliacao { troca: Some(self.troca), sugestoes, aprendida: true, ..Default::default() }
+    }
+}
+
+/// O que vem antes da última palavra, e ela sem a pontuação colada.
+fn ultima(texto: &str) -> Option<(&str, &str)> {
+    let ficha = texto.rsplit(char::is_whitespace).next()?.trim_start_matches(ABRE);
+    let nucleo = ficha.trim_end_matches(FECHA);
+    (!nucleo.is_empty()).then(|| (&texto[..texto.len() - ficha.len()], nucleo))
+}
+
+/// Onde começa cada uma das últimas palavras, a última primeiro, enquanto só um espaço as separa.
+fn comecos(texto: &str) -> Vec<usize> {
+    let mut comecos = Vec::new();
+    let mut resto = texto;
+    while comecos.len() < MAIOR_CONSERTO {
+        let ficha = resto.rsplit(char::is_whitespace).next().unwrap_or_default();
+        let palavra = ficha.trim_start_matches(ABRE);
+        if !so_letras(palavra) {
+            break;
+        }
+        comecos.push(resto.len() - palavra.len());
+        match resto[..resto.len() - ficha.len()].strip_suffix(ESPACOS) {
+            Some(antes) if palavra == ficha => resto = antes,
+            _ => break,
+        }
+    }
+    comecos
+}
+
+/// A troca sozinha e ao lado das vizinhas, em minúsculas: antes, depois e as duas. Só as que dá para achar de novo.
+fn consertos_possiveis(antes: &str, velho: &str, novo: &str, depois: &str) -> Vec<(String, String)> {
+    let errada = velho.to_lowercase();
+    let da_frase = velho.starts_with(char::is_uppercase) && !maiuscula_no_meio(novo);
+    let certa = if da_frase { novo.to_lowercase() } else { novo.to_owned() };
+    let palavras = |p: &str| p.split(' ').all(|p| so_letras(&p.replace(['-', '\''], "")));
+    if !errada.split(' ').all(so_letras) || !palavras(&certa) || errada == certa.to_lowercase() {
+        return Vec::new();
+    }
+    let anterior = antes.strip_suffix(ESPACOS).and_then(|a| comecos(a).first().map(|c| a[*c..].to_lowercase()));
+    // No fim do texto ela pode estar pela metade.
+    let seguinte = depois.strip_prefix(ESPACOS).and_then(|d| {
+        let fim = d.find(|c: char| c.is_whitespace() || FECHA.contains(&c))?;
+        so_letras(&d[..fim]).then(|| d[..fim].to_lowercase())
+    });
+    let (a, s) = (anterior.as_deref(), seguinte.as_deref());
+    let mut lados = vec![(None, None)];
+    lados.extend(a.map(|a| (Some(a), None)));
+    lados.extend(s.map(|s| (None, Some(s))));
+    lados.extend(a.zip(s).map(|(a, s)| (Some(a), Some(s))));
+    lados
+        .into_iter()
+        .map(|(a, s)| {
+            let junta = |meio: &str| [a, Some(meio), s].into_iter().flatten().collect::<Vec<_>>().join(" ");
+            (junta(&errada), junta(&certa))
+        })
+        .filter(|(errada, _)| errada.split(' ').count() <= MAIOR_CONSERTO)
+        .collect()
+}
+
+fn so_letras(palavra: &str) -> bool {
+    !palavra.is_empty() && palavra.chars().all(char::is_alphabetic)
+}
+
+fn maiuscula_no_meio(palavra: &str) -> bool {
+    palavra.chars().skip(1).any(char::is_uppercase)
 }
 
 /// Peso de uma palavra que pode ser sugerida.

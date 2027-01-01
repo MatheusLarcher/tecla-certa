@@ -3,7 +3,7 @@
 use crate::{Avaliacao, Motor, ia, json as respostas};
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::jboolean;
+use jni::sys::{jboolean, jint};
 use jni::{Env, EnvUnowned, jni_mangle};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -128,17 +128,39 @@ pub extern "system" fn aprende<'a>(
     })
 }
 
-/// Se era uma troca aprendida.
+/// A IA trocou `velho` por `novo` entre `antes` e `depois`. O que aprendeu a trocar; vazio: nada.
 #[jni_mangle("com.larchertech.teclacerta.Motor")]
-pub extern "system" fn esqueceConserto<'a>(
+pub extern "system" fn aprendeDaIa<'a>(
     env: EnvUnowned<'a>,
     _: JClass<'a>,
-    errada: JString<'a>,
-    certa: JString<'a>,
-) -> jboolean {
+    antes: JString<'a>,
+    velho: JString<'a>,
+    novo: JString<'a>,
+    depois: JString<'a>,
+) -> JString<'a> {
     responde(env, |env| {
-        let (errada, certa) = (errada.try_to_string(env)?, certa.try_to_string(env)?);
-        Ok(motor().write().expect("motor inteiro").esquece_conserto(&errada, &certa))
+        let (antes, velho) = (antes.try_to_string(env)?, velho.try_to_string(env)?);
+        let (novo, depois) = (novo.try_to_string(env)?, depois.try_to_string(env)?);
+        let errada = motor().write().expect("motor inteiro").aprende_da_ia(&antes, &velho, &novo, &depois);
+        JString::from_str(env, errada.unwrap_or_default())
+    })
+}
+
+/// A pessoa apagou o que um conserto pôs no lugar do fim de `texto`. 0: não era conserto; 1: era; 2: era, e saiu do aprendizado.
+#[jni_mangle("com.larchertech.teclacerta.Motor")]
+pub extern "system" fn recusa<'a>(env: EnvUnowned<'a>, _: JClass<'a>, texto: JString<'a>, de_vez: jboolean) -> jint {
+    responde(env, |env| {
+        let texto = texto.try_to_string(env)?;
+        Ok(motor().write().expect("motor inteiro").recusa(&texto, de_vez).map_or(0, |saiu| 1 + jint::from(saiu)))
+    })
+}
+
+/// Se gravou.
+#[jni_mangle("com.larchertech.teclacerta.Motor")]
+pub extern "system" fn esqueceConserto<'a>(env: EnvUnowned<'a>, _: JClass<'a>, errada: JString<'a>) -> jboolean {
+    responde(env, |env| {
+        let errada = errada.try_to_string(env)?;
+        Ok(motor().write().expect("motor inteiro").consertos.esquecer(&errada).is_ok())
     })
 }
 

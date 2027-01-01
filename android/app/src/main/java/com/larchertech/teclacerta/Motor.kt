@@ -41,7 +41,13 @@ object Motor {
     @JvmStatic private external fun esqueceSemAcento(): Boolean
     /** A pessoa apagou [apagada] e fechou a palavra que termina [texto]. Se isso ensinou a troca. */
     @JvmStatic external fun aprende(apagada: String, texto: String): Boolean
-    @JvmStatic external fun esqueceConserto(errada: String, certa: String): Boolean
+    /** A IA trocou [velho] por [novo], entre [antes] e [depois]. O que aprendeu a trocar; vazio: nada. */
+    @JvmStatic external fun aprendeDaIa(antes: String, velho: String, novo: String, depois: String): String
+    /** A pessoa apagou o que um conserto pôs no lugar do fim de [texto]. Na segunda vez ele sai; [deVez], já na primeira. */
+    @JvmStatic external fun recusa(texto: String, deVez: Boolean): Int
+    const val NAO_ERA_CONSERTO = 0
+    const val SAIU = 2
+    @JvmStatic external fun esqueceConserto(errada: String): Boolean
     @JvmStatic external fun consertos(): String
     @JvmStatic external fun esquece(palavra: String): Boolean
     @JvmStatic external fun ensinadas(): String

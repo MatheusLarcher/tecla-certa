@@ -1122,6 +1122,15 @@ public class LatinIME extends InputMethodService implements
         mIa.avisa(getString(R.string.tc_ensinou, palavra), null, null);
     }
 
+    public void avisaQueEsqueceu(final String digitada, final String trocada) {
+        mIa.avisa(getString(R.string.tc_esqueceu, digitada, trocada), null, null);
+    }
+
+    /** Tecla Certa: a pessoa quis o que digitou, e a IA não pode trocar de novo. */
+    public void avisaQueDesfez(final String digitada) {
+        mIa.deixa(digitada);
+    }
+
     /** O botão da barra ligou ou desligou o corretor. */
     public void avisaDoCorretor() {
         final boolean ligado = KtxKt.prefs(this).getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION);
@@ -1639,7 +1648,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void removeSuggestion(final String word) {
-        if (mInputLogic.esqueceConserto(word)) {
+        if (mInputLogic.excluiConserto(word)) {
             mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING); // o espaço já não pode trocar
             return;
         }

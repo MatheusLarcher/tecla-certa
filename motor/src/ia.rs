@@ -233,6 +233,10 @@ impl Motor {
                     primeira.to_lowercase().collect()
                 };
                 let novo = primeira + inicial.as_str();
+                let texto = |letras: &[char]| letras.iter().collect::<String>();
+                if self.recusou(&texto(&letras[..onde[x].0]), &velho, &novo, &texto(&letras[onde[y - 1].1..])) {
+                    continue;
+                }
                 let mudanca = Mudanca { inicio: onde[x].0, fim: onde[y - 1].1, velho, novo };
                 if sozinha {
                     revisao.trocas.push(mudanca);

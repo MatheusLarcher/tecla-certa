@@ -10,6 +10,7 @@ import java.util.Locale
 
 /** O que o motor achou da palavra que termina um texto. */
 class Avaliacao(
+    /** Podem ser várias, num conserto: "com migo". */
     val palavra: String,
     /** A pontuação colada nela. */
     val depois: String,
@@ -20,18 +21,25 @@ class Avaliacao(
     private val sugestoes: List<String>,
     private val incompleta: Boolean,
     /** A troca veio de um conserto da pessoa. */
-    private val aprendida: Boolean = false,
+    val aprendida: Boolean = false,
 ) {
+    /** A troca mexe também no que vem antes da palavra que está sendo digitada, e só entra no espaço. */
+    val varias get() = ' ' in palavra || '\u00a0' in palavra
+
     /** As do motor corrigem; as do teclado completam a palavra. */
     fun junta(doTeclado: Collection<SuggestedWordInfo>): List<SuggestedWordInfo> {
-        val inicio = semAcento(palavra)
+        val inicio = semAcento(ultima())
         val completam = doTeclado.filter {
             it.isEmoji || it.mSourceDict.mDictType != Dictionary.TYPE_MAIN || semAcento(it.mWord).startsWith(inicio)
         }
+        if (varias) return completam
         val outras = if (existe) emptyList() else sugestoes - setOfNotNull(troca)
         val antes = if (incompleta) 2 else 0
         return listOfNotNull(troca).map(::sugestao) + completam.take(antes) + outras.map(::sugestao) + completam.drop(antes)
     }
+
+    /** A que está sendo digitada. */
+    fun ultima() = palavra.takeLastWhile { it != ' ' && it != '\u00a0' }
 
     // DICTIONARY_HARDCODED: sem a lixeira do toque longo, que só tira palavra do dicionário do teclado ou um conserto
     private fun sugestao(palavra: String) = SuggestedWordInfo(palavra, "", SuggestedWordInfo.MAX_SCORE,
@@ -66,10 +74,10 @@ object Corretor {
     @JvmStatic
     fun existe(palavra: String) = avalia("a $palavra", false)?.existe == true
 
-    /** A troca só pôs o acento numa palavra que não existe sem ele: "nao", "voce". */
+    /** A troca só pôs o acento numa palavra que não existe sem ele: "nao", "voce". A de um conserto a pessoa pode recusar. */
     @JvmStatic
     fun soFaltavaAcento(digitada: String, trocada: String) =
-        nucleo(digitada).let { semAcento(it) == semAcento(nucleo(trocada)) && !existe(it) }
+        nucleo(digitada).let { semAcento(it) == semAcento(nucleo(trocada)) && avalia("a $it", false)?.run { !existe && !aprendida } == true }
 
     /** A palavra sem a pontuação que veio colada. */
     @JvmStatic
